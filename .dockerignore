@@ -1,0 +1,17 @@
+**/.git
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/node_modules
+**/.idea
+**/*.user
+**/*.suo
+**/docker-compose*.yml
+**/Dockerfile*
+**/.dockerignore
+**/README.md
+**/AGENTS.md
+**/.gitignore
+**/contexto
+**/tests

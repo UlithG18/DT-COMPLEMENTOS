@@ -1,0 +1,16 @@
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\PQRSPlatform.Application.csproj.AssemblyReference.cache
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\PQRSPlatform.Application.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\PQRSPlatform.Application.AssemblyInfoInputs.cache
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\PQRSPlatform.Application.AssemblyInfo.cs
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\PQRSPlatform.Application.csproj.CoreCompileInputs.cache
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\PQRSPlatform.Application.sourcelink.json
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\bin\Debug\net10.0\PQRSPlatform.Application.deps.json
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\bin\Debug\net10.0\PQRSPlatform.Application.dll
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\bin\Debug\net10.0\PQRSPlatform.Application.pdb
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\bin\Debug\net10.0\PQRSPlatform.Domain.dll
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\bin\Debug\net10.0\PQRSPlatform.Domain.pdb
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\PQRSPlat.BA8422BF.Up2Date
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\PQRSPlatform.Application.dll
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\refint\PQRSPlatform.Application.dll
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\PQRSPlatform.Application.pdb
+C:\Users\rosel\Desktop\Prueba de Desempeño\src\PQRSPlatform.Application\obj\Debug\net10.0\ref\PQRSPlatform.Application.dll

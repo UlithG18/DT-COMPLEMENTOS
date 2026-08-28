@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PQRS Platform - Widget Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f8fafc;
+      color: #334155;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .demo-container {
+      max-width: 720px;
+      padding: 40px 24px;
+      text-align: center;
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 8px;
+    }
+    p.subtitle {
+      font-size: 15px;
+      color: #64748b;
+      margin-bottom: 32px;
+    }
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .feature-card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      text-align: left;
+    }
+    .feature-card h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #6366f1;
+      margin-bottom: 6px;
+    }
+    .feature-card p {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+    code {
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #6366f1;
+    }
+    .instructions {
+      margin-top: 32px;
+      text-align: left;
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .instructions h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #1e293b;
+    }
+    .instructions ol {
+      padding-left: 20px;
+      font-size: 13px;
+      color: #64748b;
+      line-height: 1.8;
+    }
+    .instructions code {
+      display: inline-block;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="demo-container">
+    <h1>PQRS Support Platform</h1>
+    <p class="subtitle">Embed the support widget on any website with a single script tag</p>
+
+    <div class="feature-grid">
+      <div class="feature-card">
+        <h3>AI-Powered Chat</h3>
+        <p>Instant responses from your knowledge base using RAG technology</p>
+      </div>
+      <div class="feature-card">
+        <h3>Ticket Creation</h3>
+        <p>Seamlessly create support tickets from chat conversations</p>
+      </div>
+      <div class="feature-card">
+        <h3>Multi-Tenant</h3>
+        <p>Fully isolated per-tenant with API key identification</p>
+      </div>
+      <div class="feature-card">
+        <h3>Zero Dependencies</h3>
+        <p>Pure vanilla JavaScript with Shadow DOM isolation</p>
+      </div>
+    </div>
+
+    <div class="instructions">
+      <h2>Integration</h2>
+      <ol>
+        <li>
+          Add the script tag to your page, configuring your tenant ID and API URL:
+          <br />
+          <code>&lt;script src="pqrswidget.js" data-tenant-id="YOUR_TENANT_ID" data-api-url="https://api.example.com"&gt;&lt;/script&gt;</code>
+        </li>
+        <li>The widget renders as a floating chat button in the bottom-right corner</li>
+        <li>Users can chat to get answers or create support tickets</li>
+      </ol>
+    </div>
+  </div>
+
+  <script
+    src="pqrswidget.js"
+    data-tenant-id="00000000-0000-0000-0000-000000000001"
+    data-api-url="http://localhost:5000"
+  ></script>
+</body>
+</html>

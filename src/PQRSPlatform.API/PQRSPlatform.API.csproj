@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.0.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.*" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="7.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PQRSPlatform.Infrastructure\PQRSPlatform.Infrastructure.csproj" />
+    <ProjectReference Include="..\PQRSPlatform.Application\PQRSPlatform.Application.csproj" />
+    <ProjectReference Include="..\PQRSPlatform.Domain\PQRSPlatform.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

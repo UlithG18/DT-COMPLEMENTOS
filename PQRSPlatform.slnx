@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PQRSPlatform.API/PQRSPlatform.API.csproj" />
+    <Project Path="src/PQRSPlatform.Application/PQRSPlatform.Application.csproj" />
+    <Project Path="src/PQRSPlatform.Domain/PQRSPlatform.Domain.csproj" />
+    <Project Path="src/PQRSPlatform.Infrastructure/PQRSPlatform.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PQRSPlatform.Tests/PQRSPlatform.Tests.csproj" />
+  </Folder>
+</Solution>
