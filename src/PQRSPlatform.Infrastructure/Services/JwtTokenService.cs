@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using PQRSPlatform.Application.Interfaces;
 using PQRSPlatform.Domain.Entities;
@@ -10,11 +11,15 @@ namespace PQRSPlatform.Infrastructure.Services;
 public class JwtTokenService : ITokenService
 {
     private readonly byte[] _key;
+    private readonly string _issuer;
+    private readonly string _audience;
 
-    public JwtTokenService()
+    public JwtTokenService(IConfiguration configuration)
     {
-        var secret = Environment.GetEnvironmentVariable("JWT_SECRET")
-            ?? throw new InvalidOperationException("JWT_SECRET environment variable is not set.");
+        var secret = configuration["Jwt:Secret"]
+            ?? throw new InvalidOperationException("Jwt:Secret is not configured.");
+        _issuer = configuration["Jwt:Issuer"] ?? "PQRSPlatform";
+        _audience = configuration["Jwt:Audience"] ?? "PQRSPlatform";
         _key = Encoding.UTF8.GetBytes(secret);
     }
 
@@ -34,8 +39,8 @@ public class JwtTokenService : ITokenService
             SecurityAlgorithms.HmacSha256);
 
         var token = new JwtSecurityToken(
-            issuer: "pqrs-platform",
-            audience: "pqrs-platform",
+            issuer: _issuer,
+            audience: _audience,
             claims: claims,
             expires: DateTime.UtcNow.AddHours(8),
             signingCredentials: credentials);

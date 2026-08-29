@@ -1,6 +1,94 @@
-@PQRSPlatform.API_HostAddress = http://localhost:5038
+@host = http://localhost:5000/api/v1
+@tenantId = a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
 
-GET {{PQRSPlatform.API_HostAddress}}/weatherforecast/
-Accept: application/json
+### Login
+POST {{host}}/auth/login
+Content-Type: application/json
 
-###
+{
+  "email": "admin@demo.com",
+  "password": "Admin123!"
+}
+
+### Register
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "agent@demo.com",
+  "password": "P@ssw0rd!",
+  "fullName": "Agent User",
+  "role": "Agent"
+}
+
+### Create knowledge base article (authorized)
+POST {{host}}/kb-articles
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+
+{
+  "title": "How to reset your password",
+  "content": "Open the settings page and select Reset Password. A recovery link will be sent to your email.",
+  "category": "Account"
+}
+
+### Search knowledge base (authorized)
+POST {{host}}/kb-articles/search
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+
+{
+  "query": "How do I reset my password?",
+  "topK": 5
+}
+
+### Widget RAG search (public, tenant-scoped)
+POST {{host}}/widget/rag-search
+X-Tenant-Id: {{tenantId}}
+Content-Type: application/json
+
+{
+  "message": "How do I reset my password?"
+}
+
+### Widget: record a deflection (public, tenant-scoped)
+POST {{host}}/widget/deflections
+X-Tenant-Id: {{tenantId}}
+Content-Type: application/json
+
+{
+  "message": "How do I reset my password?"
+}
+
+### Widget: create ticket from form (public, tenant-scoped)
+POST {{host}}/widget/tickets
+X-Tenant-Id: {{tenantId}}
+Content-Type: application/json
+
+{
+  "title": "Payment not received",
+  "description": "I paid by bank transfer three days ago and the payment has not been credited.",
+  "customerName": "Jane Doe",
+  "customerEmail": "jane@example.com"
+}
+
+### List tickets (authorized) with optional filters
+GET {{host}}/tickets?status=Open&priority=High
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### Get ticket by id (authorized)
+GET {{host}}/tickets/00000000-0000-0000-0000-000000000000
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### Update ticket status (authorized)
+PUT {{host}}/tickets/00000000-0000-0000-0000-000000000000/status
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+
+{
+  "status": "InProgress"
+}
+
+### Re-run AI triage on a ticket (authorized)
+POST {{host}}/tickets/00000000-0000-0000-0000-000000000000/triage
+Authorization: Bearer YOUR_JWT_TOKEN

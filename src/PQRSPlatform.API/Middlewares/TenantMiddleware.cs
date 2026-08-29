@@ -39,7 +39,10 @@ public class TenantMiddleware
         if (context.Request.Headers.TryGetValue("X-Tenant-Id", out var headerTenantId)
             && Guid.TryParse(headerTenantId, out var headerId))
         {
-            return headerId;
+            using var scope = context.RequestServices.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var tenant = await dbContext.Tenants.FirstOrDefaultAsync(t => t.Id == headerId && t.IsActive);
+            return tenant?.Id;
         }
 
         if (context.Request.Query.TryGetValue("apikey", out var apikey) && !string.IsNullOrEmpty(apikey))

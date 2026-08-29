@@ -6,7 +6,7 @@ using PQRSPlatform.Application.Services;
 namespace PQRSPlatform.API.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/v1/kb-articles")]
 [Authorize]
 public class KnowledgeBaseController : ControllerBase
 {

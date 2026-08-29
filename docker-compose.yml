@@ -30,8 +30,10 @@ services:
       - DATABASE_URL=Host=postgres;Port=5432;Database=pqrs_platform;Username=postgres;Password=postgres
       - JWT_SECRET=${JWT_SECRET:-DEV_SECRET_KEY_NOT_FOR_PRODUCTION_USE_32_CHARS+}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
-      - CORS_ORIGINS=${CORS_ORIGINS:-*}
+      - OPENAI_EMBEDDING_MODEL=${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      - OPENAI_CHAT_MODEL=${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      - RAG_SIMILARITY_THRESHOLD=${RAG_SIMILARITY_THRESHOLD:-0.6}
       - ASPNETCORE_ENVIRONMENT=Development
     depends_on:
       postgres:

@@ -66,9 +66,9 @@ public class KnowledgeArticleRepository : IKnowledgeArticleRepository
             .Select(a => new SearchResult
             {
                 Article = a,
-                Similarity = (float)a.Embedding!.CosineDistance(queryVector)
+                Similarity = (float)(1 - a.Embedding!.CosineDistance(queryVector))
             })
-            .OrderBy(r => r.Similarity)
+            .OrderByDescending(r => r.Similarity)
             .Take(topK)
             .ToListAsync();
 

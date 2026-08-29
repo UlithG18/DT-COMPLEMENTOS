@@ -1,6 +1,6 @@
+using System.Text;
 using PQRSPlatform.Application.DTOs;
 using PQRSPlatform.Application.Interfaces;
-using PQRSPlatform.Domain.Enums;
 using PQRSPlatform.Domain.Interfaces;
 
 namespace PQRSPlatform.Application.Services;
@@ -24,7 +24,7 @@ public class AiChatService
             Environment.GetEnvironmentVariable("RAG_SIMILARITY_THRESHOLD"), out var t) ? t : 0.7f;
     }
 
-    public async Task<ChatResponse> HandleMessageAsync(ChatRequest request, Func<string, string, Task<Domain.Entities.Ticket>> createTicket)
+    public async Task<ChatResponse> HandleMessageAsync(ChatRequest request)
     {
         var tenantId = _currentTenant.TenantId
             ?? throw new InvalidOperationException("Tenant context is required.");
@@ -34,30 +34,21 @@ public class AiChatService
 
         var relevantResults = searchResults.Where(r => r.Similarity >= _similarityThreshold).ToList();
 
-        var contextBuilder = new System.Text.StringBuilder();
+        var contextBuilder = new StringBuilder();
         foreach (var result in relevantResults)
         {
             contextBuilder.AppendLine($"Title: {result.Article.Title}");
             contextBuilder.AppendLine($"Content: {result.Article.Content}");
-            contextBuilder.AppendLine($"(Relevance: {result.Similarity:P0})");
             contextBuilder.AppendLine("---");
         }
 
         var context = contextBuilder.ToString();
         var reply = await _aiService.GenerateRagResponseAsync(request.Message, context);
 
-        var classification = await _aiService.ClassifyTicketAsync(request.Message);
-        var shouldCreateTicket = classification.Type is TicketType.Complaint or TicketType.Claim
-            || classification.Sentiment is Sentiment.Negative;
-
-        if (!shouldCreateTicket)
-            return new ChatResponse { Reply = reply };
-
-        var ticket = await createTicket(request.Message, reply);
         return new ChatResponse
         {
-            Reply = $"{reply}\n\nA support ticket (#{ticket.Id}) has been created for your request. An agent will review it shortly.",
-            TicketId = ticket.Id
+            Reply = reply,
+            HasContext = relevantResults.Count > 0
         };
     }
 }

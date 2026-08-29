@@ -12,6 +12,7 @@ public class AppDbContext : DbContext
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<KnowledgeArticle> KnowledgeArticles => Set<KnowledgeArticle>();
     public DbSet<TicketResponse> TicketResponses => Set<TicketResponse>();
+    public DbSet<TicketDeflection> TicketDeflections => Set<TicketDeflection>();
 
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -30,6 +31,7 @@ public class AppDbContext : DbContext
             e.Property(t => t.Name).HasMaxLength(200).IsRequired();
             e.Property(t => t.Slug).HasMaxLength(200).IsRequired();
             e.Property(t => t.ApiKey).HasMaxLength(200).IsRequired();
+            e.Property(t => t.AllowedDomains).HasColumnType("text[]");
         });
 
         // --- User ---
@@ -41,7 +43,7 @@ public class AppDbContext : DbContext
             e.Property(u => u.Email).HasMaxLength(300).IsRequired();
             e.Property(u => u.FullName).HasMaxLength(300).IsRequired();
             e.Property(u => u.PasswordHash).IsRequired();
-            e.Property(u => u.Role).HasConversion<string>().HasMaxLength(50);
+            e.Property(u => u.Role).HasColumnType("user_role");
             e.HasOne(u => u.Tenant).WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(u => u.Tenant!.IsActive);
         });
@@ -52,13 +54,16 @@ public class AppDbContext : DbContext
             e.HasKey(t => t.Id);
             e.HasIndex(t => new { t.TenantId, t.Id });
             e.HasIndex(t => new { t.TenantId, t.Status });
+            e.HasIndex(t => new { t.TenantId, t.Priority });
             e.Property(t => t.Title).HasMaxLength(500).IsRequired();
             e.Property(t => t.Description).IsRequired();
-            e.Property(t => t.Type).HasConversion<string>().HasMaxLength(50);
-            e.Property(t => t.Priority).HasConversion<string>().HasMaxLength(50);
-            e.Property(t => t.Status).HasConversion<string>().HasMaxLength(50);
-            e.Property(t => t.Sentiment).HasConversion<string>().HasMaxLength(50);
+            e.Property(t => t.Type).HasColumnType("ticket_type");
+            e.Property(t => t.Priority).HasColumnType("ticket_priority");
+            e.Property(t => t.Status).HasColumnType("ticket_status");
+            e.Property(t => t.Sentiment).HasColumnType("sentiment_type");
             e.Property(t => t.Summary).HasMaxLength(2000);
+            e.Property(t => t.CustomerName).HasMaxLength(300);
+            e.Property(t => t.CustomerEmail).HasMaxLength(300);
             e.Property(t => t.SubmittedBy).HasMaxLength(300);
             e.HasOne(t => t.Tenant).WithMany().HasForeignKey(t => t.TenantId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(t => t.Agent).WithMany().HasForeignKey(t => t.AgentId).OnDelete(DeleteBehavior.SetNull);
@@ -89,6 +94,17 @@ public class AppDbContext : DbContext
             e.Property(r => r.Message).IsRequired();
             e.HasOne(r => r.Ticket).WithMany(t => t.Responses).HasForeignKey(r => r.TicketId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(r => r.Author).WithMany().HasForeignKey(r => r.AuthorId).OnDelete(DeleteBehavior.SetNull);
+            e.HasQueryFilter(r => r.Ticket!.Tenant!.IsActive);
+        });
+
+        // --- TicketDeflection ---
+        modelBuilder.Entity<TicketDeflection>(e =>
+        {
+            e.HasKey(d => d.Id);
+            e.HasIndex(d => new { d.TenantId, d.Id });
+            e.Property(d => d.Message).HasMaxLength(2000);
+            e.HasOne(d => d.Tenant).WithMany().HasForeignKey(d => d.TenantId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(d => d.Tenant!.IsActive);
         });
     }
 }

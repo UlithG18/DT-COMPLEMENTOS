@@ -13,6 +13,9 @@ public class Ticket
     public TicketStatus Status { get; set; } = TicketStatus.Open;
     public Sentiment Sentiment { get; set; }
     public string Summary { get; set; } = string.Empty;
+    public string CustomerName { get; set; } = string.Empty;
+    public string CustomerEmail { get; set; } = string.Empty;
+    public bool ResolvedByRag { get; set; }
     public string SubmittedBy { get; set; } = string.Empty;
     public Guid? AgentId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

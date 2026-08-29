@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1324" />
+  <title>PQRS Platform | Platform administration</title>
+  <link rel="stylesheet" href="/dashboard/dashboard.css?v=3" />
+  <link rel="stylesheet" href="platform.css?v=1" />
+</head>
+<body>
+  <div class="platform-app">
+    <aside class="sidebar" id="platformSidebar">
+      <div>
+        <a class="brand-lockup" href="/platform/index.html"><span class="brand-mark">Q</span><span class="brand-name">PQRS<span>Platform</span></span></a>
+        <div class="platform-label">Platform control</div>
+        <nav class="main-nav" aria-label="Platform navigation"><button class="nav-link is-active" type="button" data-section="overview"><span class="nav-icon">O</span> Overview</button><button class="nav-link" type="button" data-section="tenants"><span class="nav-icon">W</span> Workspaces <span class="nav-count" id="tenantNavCount">0</span></button></nav>
+      </div>
+      <div class="sidebar-bottom"><div class="connection-status"><span></span><span>Platform connected</span></div><div class="side-user"><div class="avatar" id="platformAvatar">P</div><div><strong id="platformUserName">Platform Admin</strong><span>SuperAdmin</span></div><button class="side-menu-button" type="button" id="platformLogout">...</button></div></div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="topbar"><button class="mobile-menu" type="button" id="platformMenu" aria-label="Open navigation">=</button><div class="breadcrumb"><span>Platform</span><b>/</b><strong id="platformPageTitle">Overview</strong></div><div class="topbar-actions"><a class="top-link" href="/dashboard/index.html">Tenant dashboard <span>&#8599;</span></a><div class="top-avatar" id="platformTopAvatar">P</div></div></header>
+      <main class="platform-content">
+        <div class="flash" id="platformFlash" role="status" aria-live="polite"></div>
+        <section class="platform-section is-active" id="platformOverview">
+          <div class="page-intro"><div><p class="eyebrow">Platform control center</p><h1>Build the next workspace.</h1><p>Provision isolated workspaces and give each team a secure starting point.</p></div><button class="button button-dark" type="button" data-section-target="tenants">Create workspace <span>+</span></button></div>
+          <div class="metric-grid"><article class="metric-card"><div class="metric-icon metric-icon-lime">W</div><div class="metric-label">Total workspaces</div><strong class="metric-value" id="platformTotal">--</strong><span class="metric-caption">Provisioned on platform</span></article><article class="metric-card"><div class="metric-icon metric-icon-blue">A</div><div class="metric-label">Active workspaces</div><strong class="metric-value" id="platformActive">--</strong><span class="metric-caption">Ready for teams</span></article><article class="metric-card"><div class="metric-icon metric-icon-purple">D</div><div class="metric-label">Latest workspace</div><strong class="metric-value metric-text" id="platformLatest">--</strong><span class="metric-caption">Most recently created</span></article></div>
+          <article class="panel platform-callout"><div class="callout-mark">+</div><div><p class="panel-kicker">Provisioning workflow</p><h2>One place to start every tenant right.</h2><p>Create the workspace, configure its allowed domains, and create the first tenant Admin in one secure action.</p></div><button class="button button-light" type="button" data-section-target="tenants">Open provisioning <span>&#8594;</span></button></article>
+        </section>
+
+        <section class="platform-section" id="platformTenants">
+          <div class="section-heading"><div><p class="eyebrow">Tenant provisioning</p><h1>Workspaces</h1><p>Each workspace gets its own data boundary, domains and administrator.</p></div></div>
+          <div class="workspace-layout"><article class="panel workspace-list"><div class="list-heading"><div><h2>Provisioned workspaces</h2><span id="tenantCount">0 workspaces</span></div><button class="icon-button" type="button" id="refreshTenants">R</button></div><div class="tenant-list" id="tenantList"><p class="empty-state">Loading workspaces...</p></div></article><article class="panel provision-form"><div class="panel-heading"><div><p class="panel-kicker">New workspace</p><h2>Create a tenant</h2></div></div><form id="tenantForm"><label for="tenantName">Workspace name</label><input id="tenantName" required maxlength="200" placeholder="Acme Support" /><label for="tenantSlug">Workspace slug</label><input id="tenantSlug" required maxlength="200" pattern="[a-zA-Z0-9-]+" placeholder="acme-support" /><span class="form-help">Lowercase letters, numbers and hyphens only.</span><label for="tenantDomains">Allowed domains</label><input id="tenantDomains" placeholder="app.acme.com, localhost" /><span class="form-help">Comma-separated hosts for tenant CORS.</span><div class="form-divider"></div><p class="form-section-label">First administrator</p><label for="adminFullName">Full name</label><input id="adminFullName" required maxlength="300" placeholder="Taylor Morgan" /><label for="adminEmail">Email address</label><input id="adminEmail" type="email" required maxlength="300" placeholder="admin@acme.com" /><label for="adminPassword">Temporary password</label><input id="adminPassword" type="password" required minlength="8" placeholder="At least 8 characters" /><div class="form-actions"><button class="button button-dark" type="submit" id="createTenantButton">Provision workspace</button><button class="button button-light" type="button" id="clearTenant">Clear</button></div><p class="inline-feedback" id="tenantFeedback"></p></form></article></div>
+          <article class="panel created-result" id="createdResult" hidden><div class="result-icon">&#10003;</div><div><p class="panel-kicker">Workspace provisioned</p><h2 id="createdTenantName">Acme Support</h2><p>Share these details with the new administrator securely.</p><div class="result-grid"><div><span>Workspace ID</span><code id="createdTenantId"></code></div><div><span>API key</span><code id="createdApiKey"></code></div><div><span>Admin email</span><code id="createdAdminEmail"></code></div></div></div><button class="close-button" type="button" id="closeCreatedResult">x</button></article>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="platform.js?v=1"></script>
+</body>
+</html>

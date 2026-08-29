@@ -1,7 +1,9 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Pgvector;
 using Pgvector.EntityFrameworkCore;
 using PQRSPlatform.Domain.Enums;
@@ -15,7 +17,8 @@ public class OpenAiService : IAiService
 {
     private readonly HttpClient _httpClient;
     private readonly AppDbContext _context;
-    private readonly string _model;
+    private readonly string _embeddingModel;
+    private readonly string _chatModel;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -23,22 +26,37 @@ public class OpenAiService : IAiService
         PropertyNameCaseInsensitive = true
     };
 
-    public OpenAiService(HttpClient httpClient, AppDbContext context)
+    public OpenAiService(HttpClient httpClient, AppDbContext context, IConfiguration configuration)
     {
         _httpClient = httpClient;
         _context = context;
-        _model = Environment.GetEnvironmentVariable("OPENAI_MODEL") ?? "text-embedding-3-small";
+
+        var apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY")
+            ?? configuration["OpenAi:ApiKey"];
+        if (!string.IsNullOrEmpty(apiKey))
+        {
+            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        }
+
+        _httpClient.BaseAddress = new Uri("https://api.openai.com/");
+
+        _embeddingModel = Environment.GetEnvironmentVariable("OPENAI_EMBEDDING_MODEL")
+            ?? configuration["OpenAi:EmbeddingModel"]
+            ?? "text-embedding-3-small";
+        _chatModel = Environment.GetEnvironmentVariable("OPENAI_CHAT_MODEL")
+            ?? configuration["OpenAi:Model"]
+            ?? "gpt-4o-mini";
     }
 
     public async Task<float[]> GenerateEmbeddingAsync(string text)
     {
         var request = new
         {
-            model = _model,
+            model = _embeddingModel,
             input = text
         };
 
-        var response = await _httpClient.PostAsJsonAsync("https://api.openai.com/v1/embeddings", request, JsonOptions);
+        var response = await _httpClient.PostAsJsonAsync("v1/embeddings", request, JsonOptions);
         response.EnsureSuccessStatusCode();
 
         var result = await response.Content.ReadFromJsonAsync<EmbeddingResponse>(JsonOptions)
@@ -62,7 +80,7 @@ public class OpenAiService : IAiService
 
         var request = new
         {
-            model = Environment.GetEnvironmentVariable("OPENAI_MODEL") ?? "gpt-4o-mini",
+            model = _chatModel,
             messages = new object[]
             {
                 new { role = "system", content = systemPrompt },
@@ -71,7 +89,7 @@ public class OpenAiService : IAiService
             temperature = 0.2
         };
 
-        var response = await _httpClient.PostAsJsonAsync("https://api.openai.com/v1/chat/completions", request, JsonOptions);
+        var response = await _httpClient.PostAsJsonAsync("v1/chat/completions", request, JsonOptions);
         response.EnsureSuccessStatusCode();
 
         var completion = await response.Content.ReadFromJsonAsync<ChatCompletionResponse>(JsonOptions)
@@ -80,6 +98,7 @@ public class OpenAiService : IAiService
         var content = completion.Choices[0].Message.Content;
 
         var classification = JsonSerializer.Deserialize<ClassificationDto>(content, JsonOptions)
+            ?? JsonSerializer.Deserialize<ClassificationDto>(ExtractJsonObject(content), JsonOptions)
             ?? throw new InvalidOperationException($"Failed to parse classification: {content}");
 
         return new TicketClassification
@@ -100,7 +119,7 @@ public class OpenAiService : IAiService
             .Select(a => new SearchResult
             {
                 Article = a,
-                Similarity = (float)a.Embedding!.CosineDistance(queryVector)
+                Similarity = (float)(1 - a.Embedding!.CosineDistance(queryVector))
             })
             .OrderByDescending(r => r.Similarity)
             .Take(topK)
@@ -132,7 +151,7 @@ public class OpenAiService : IAiService
 
         var request = new
         {
-            model = Environment.GetEnvironmentVariable("OPENAI_CHAT_MODEL") ?? "gpt-4o-mini",
+            model = _chatModel,
             messages = new object[]
             {
                 new { role = "system", content = systemPrompt },
@@ -142,13 +161,20 @@ public class OpenAiService : IAiService
             max_tokens = 500
         };
 
-        var response = await _httpClient.PostAsJsonAsync("https://api.openai.com/v1/chat/completions", request, JsonOptions);
+        var response = await _httpClient.PostAsJsonAsync("v1/chat/completions", request, JsonOptions);
         response.EnsureSuccessStatusCode();
 
         var completion = await response.Content.ReadFromJsonAsync<ChatCompletionResponse>(JsonOptions)
             ?? throw new InvalidOperationException("Failed to deserialize OpenAI chat completion response.");
 
         return completion.Choices[0].Message.Content;
+    }
+
+    private static string ExtractJsonObject(string content)
+    {
+        var first = content.IndexOf('{');
+        var last = content.LastIndexOf('}');
+        return (first >= 0 && last > first) ? content[first..(last + 1)] : content;
     }
 
     private sealed class EmbeddingResponse

@@ -10,7 +10,7 @@ using PQRSPlatform.Domain.Enums;
 namespace PQRSPlatform.API.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/v1/tickets")]
 [Authorize]
 public class TicketsController : ControllerBase
 {
@@ -24,9 +24,11 @@ public class TicketsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(
+        [FromQuery] TicketStatus? status = null,
+        [FromQuery] TicketPriority? priority = null)
     {
-        var tickets = await _ticketService.GetAllTicketsAsync();
+        var tickets = await _ticketService.GetAllTicketsAsync(status, priority);
         return Ok(tickets);
     }
 

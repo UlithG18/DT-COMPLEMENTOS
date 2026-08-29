@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1324" />
+  <title>PQRS Platform | Workspace access</title>
+  <link rel="stylesheet" href="auth.css?v=3" />
+</head>
+<body>
+  <main class="auth-shell">
+    <section class="brand-panel" aria-label="PQRS Platform introduction">
+      <div class="brand-lockup">
+        <span class="brand-mark">Q</span>
+        <span class="brand-name">PQRS<span>Platform</span></span>
+      </div>
+
+      <div class="brand-copy">
+        <p class="kicker">Support operations, clarified</p>
+        <h1>Turn every customer question into a confident next step.</h1>
+        <p class="brand-description">
+          A focused workspace for AI-assisted answers, human follow-up, and tenant-safe ticket operations.
+        </p>
+      </div>
+
+      <div class="brand-footer">
+        <div class="signal"><span></span> AI workspace ready</div>
+        <p>RAG-powered support for modern teams.</p>
+      </div>
+    </section>
+
+    <section class="form-panel" aria-label="Account access">
+      <div class="auth-card">
+        <div class="card-heading">
+          <p class="eyebrow" id="modeEyebrow">Welcome back</p>
+          <h2 id="formTitle">Sign in to your workspace</h2>
+          <p id="formSubtitle">Review your support queue and keep every request moving.</p>
+        </div>
+
+        <div class="mode-switch" role="tablist" aria-label="Authentication mode">
+          <button class="mode-button is-active" type="button" data-mode="login" role="tab" aria-selected="true">Sign in</button>
+          <button class="mode-button" type="button" data-mode="register" role="tab" aria-selected="false">Register</button>
+        </div>
+
+        <form id="authForm" novalidate>
+          <div class="field" id="fullNameField" hidden>
+            <label for="fullName">Full name</label>
+            <input id="fullName" name="fullName" type="text" autocomplete="name" placeholder="Jordan Lee" minlength="2" />
+          </div>
+
+          <div class="field">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required />
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="password">Password</label>
+              <span class="field-note" id="passwordNote">Minimum 8 characters</span>
+            </div>
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" minlength="8" required />
+          </div>
+
+          <div class="field">
+            <label for="tenantId">Workspace ID</label>
+            <input id="tenantId" name="tenantId" type="text" autocomplete="off" value="a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11" required />
+            <span class="field-note">Your tenant keeps data isolated from other workspaces.</span>
+          </div>
+
+          <button class="primary-button" id="submitButton" type="submit">
+            <span id="submitLabel">Sign in</span>
+            <span class="button-arrow" aria-hidden="true">&#8594;</span>
+          </button>
+
+          <p class="feedback" id="feedback" role="alert" aria-live="polite"></p>
+        </form>
+
+        <div class="demo-hint" id="demoHint">
+          <span class="hint-icon">i</span>
+          <p><strong>Demo access</strong><br />admin@demo.com &middot; Admin123!</p>
+        </div>
+        <button class="platform-access" type="button" id="platformAccess">Platform administrator access <span>&#8594;</span></button>
+
+        <div class="session-panel" id="sessionPanel" hidden>
+          <div class="session-badge"><span></span> Authenticated session</div>
+          <h3 id="sessionTitle">Welcome back</h3>
+          <p id="sessionEmail"></p>
+
+          <div class="queue-heading">
+            <span>Recent ticket activity</span>
+            <button type="button" class="refresh-button" id="refreshTickets">Refresh</button>
+          </div>
+          <div class="ticket-list" id="ticketList" aria-live="polite">
+            <p class="empty-state">Loading your queue...</p>
+          </div>
+
+          <div class="session-actions">
+            <a class="secondary-button" href="/widget/example.html">Open widget <span>&#8594;</span></a>
+            <a class="secondary-button" href="/swagger">Open API docs <span>&#8594;</span></a>
+          </div>
+          <button class="logout-button" type="button" id="logoutButton">Sign out</button>
+        </div>
+
+        <p class="security-note"><span class="lock-icon">&#9670;</span> Your workspace data stays tenant-isolated.</p>
+      </div>
+      <p class="copyright">PQRS Platform &copy; 2026</p>
+    </section>
+  </main>
+
+  <script src="auth.js?v=3"></script>
+</body>
+</html>

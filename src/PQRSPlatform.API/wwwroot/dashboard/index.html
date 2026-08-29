@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1324" />
+  <title>PQRS Platform | Operations dashboard</title>
+  <link rel="stylesheet" href="dashboard.css?v=3" />
+</head>
+<body>
+  <div class="dashboard-app" id="dashboardApp">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <a class="brand-lockup" href="/dashboard/index.html">
+          <span class="brand-mark">Q</span>
+          <span class="brand-name">PQRS<span>Platform</span></span>
+        </a>
+
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-link is-active" type="button" data-view="overview"><span class="nav-icon">O</span> Overview</button>
+          <button class="nav-link" type="button" data-view="tickets"><span class="nav-icon">T</span> Tickets <span class="nav-count" id="navTicketCount">0</span></button>
+          <button class="nav-link" type="button" data-view="knowledge"><span class="nav-icon">K</span> Knowledge base</button>
+        </nav>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="connection-status"><span></span><span id="connectionText">Workspace connected</span></div>
+        <div class="side-user">
+          <div class="avatar" id="sideAvatar">A</div>
+          <div><strong id="sideUserName">Agent</strong><span id="sideUserRole">Support agent</span></div>
+          <button class="side-menu-button" type="button" aria-label="Sign out" id="sideLogout">...</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="topbar">
+        <button class="mobile-menu" type="button" id="mobileMenu" aria-label="Open navigation">=</button>
+        <div class="breadcrumb"><span>Workspace</span><b>/</b><strong id="pageTitle">Overview</strong></div>
+        <div class="topbar-actions">
+          <a class="top-link" href="/widget/example.html" target="_blank" rel="noreferrer">Preview widget <span>&#8599;</span></a>
+          <a class="docs-link" href="/swagger" target="_blank" rel="noreferrer">API docs</a>
+          <div class="top-avatar" id="topAvatar">A</div>
+        </div>
+      </header>
+
+      <main class="dashboard-content">
+        <div class="flash" id="flash" role="status" aria-live="polite"></div>
+
+        <section class="view is-active" id="overviewView">
+          <div class="page-intro">
+            <div>
+              <p class="eyebrow">Operations overview</p>
+              <h1>Good to see you, <span id="greetingName">agent</span>.</h1>
+              <p>Here is what is happening across your support workspace today.</p>
+            </div>
+            <div class="intro-actions">
+              <button class="button button-light" type="button" id="overviewRefresh">Refresh data</button>
+              <button class="button button-dark" type="button" data-open-create>New ticket <span>+</span></button>
+            </div>
+          </div>
+
+          <div class="metric-grid">
+            <article class="metric-card">
+              <div class="metric-icon metric-icon-lime">T</div>
+              <div class="metric-label">Total tickets</div>
+              <strong class="metric-value" id="metricTotal">--</strong>
+              <span class="metric-caption">Across this workspace</span>
+            </article>
+            <article class="metric-card">
+              <div class="metric-icon metric-icon-blue">O</div>
+              <div class="metric-label">Open queue</div>
+              <strong class="metric-value" id="metricOpen">--</strong>
+              <span class="metric-caption">Needs attention</span>
+            </article>
+            <article class="metric-card">
+              <div class="metric-icon metric-icon-rose">!</div>
+              <div class="metric-label">High priority</div>
+              <strong class="metric-value" id="metricHigh">--</strong>
+              <span class="metric-caption">High and critical</span>
+            </article>
+            <article class="metric-card">
+              <div class="metric-icon metric-icon-purple">D</div>
+              <div class="metric-label">RAG deflections</div>
+              <strong class="metric-value" id="metricDeflections">--</strong>
+              <span class="metric-caption">Questions resolved by AI</span>
+            </article>
+          </div>
+
+          <div class="overview-grid">
+            <article class="panel distribution-panel">
+              <div class="panel-heading"><div><p class="panel-kicker">Queue health</p><h2>Tickets by status</h2></div><span class="panel-tag" id="queueTag">Live</span></div>
+              <div class="distribution" id="distribution"><p class="empty-state">Loading queue health...</p></div>
+            </article>
+            <article class="panel activity-panel">
+              <div class="panel-heading"><div><p class="panel-kicker">Latest work</p><h2>Recent tickets</h2></div><button class="text-button" type="button" data-view-target="tickets">View all</button></div>
+              <div class="compact-list" id="recentTickets"><p class="empty-state">Loading recent activity...</p></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="ticketsView">
+          <div class="section-heading"><div><p class="eyebrow">Customer queue</p><h1>Tickets</h1><p>Review, prioritize and move requests forward.</p></div><button class="button button-dark" type="button" data-open-create>New ticket <span>+</span></button></div>
+          <div class="toolbar panel">
+            <div class="search-field"><span>Q</span><input id="ticketSearch" type="search" placeholder="Search title, customer or description" /></div>
+            <select id="ticketStatusFilter" aria-label="Filter by status"><option value="">All statuses</option><option value="0">Open</option><option value="1">In progress</option><option value="2">Resolved</option><option value="3">Escalated</option></select>
+            <select id="ticketPriorityFilter" aria-label="Filter by priority"><option value="">All priorities</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Critical</option></select>
+            <button class="icon-button" type="button" id="ticketsRefresh" aria-label="Refresh tickets">R</button>
+          </div>
+          <div class="tickets-layout">
+            <article class="panel table-panel">
+              <div class="table-heading"><h2>All tickets</h2><span id="ticketResultCount">0 results</span></div>
+              <div class="table-scroll"><table><thead><tr><th>Request</th><th>Customer</th><th>Priority</th><th>Status</th><th>Created</th></tr></thead><tbody id="ticketsTable"></tbody></table></div>
+              <div class="table-empty" id="ticketsEmpty" hidden>No tickets match these filters.</div>
+            </article>
+            <aside class="panel ticket-detail" id="ticketDetail" hidden>
+              <div class="detail-top"><div><p class="panel-kicker">Ticket detail</p><h2 id="detailTitle">Ticket</h2></div><button class="close-button" type="button" id="closeDetail">x</button></div>
+              <p class="detail-description" id="detailDescription"></p>
+              <div class="detail-customer"><div class="avatar small-avatar" id="detailAvatar">A</div><div><strong id="detailCustomer">Customer</strong><span id="detailEmail">email</span></div></div>
+              <div class="detail-grid"><div><span>Type</span><strong id="detailType">--</strong></div><div><span>Priority</span><strong id="detailPriority">--</strong></div><div><span>Sentiment</span><strong id="detailSentiment">--</strong></div><div><span>RAG resolved</span><strong id="detailRag">--</strong></div></div>
+              <div class="summary-box"><span>AI triage summary</span><p id="detailSummary">No summary available.</p></div>
+              <label class="detail-label" for="detailStatus">Update status</label>
+              <select class="full-select" id="detailStatus"><option value="0">Open</option><option value="1">In progress</option><option value="2">Resolved</option><option value="3">Escalated</option></select>
+              <div class="detail-actions"><button class="button button-dark" type="button" id="saveStatus">Save status</button><button class="button button-light" type="button" id="rerunTriage">Run triage again</button></div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view" id="knowledgeView">
+          <div class="section-heading"><div><p class="eyebrow">Team intelligence</p><h1>Knowledge base</h1><p>Give the RAG assistant reliable answers from your own content.</p></div><button class="button button-dark" type="button" data-open-article>New article <span>+</span></button></div>
+          <div class="knowledge-layout">
+            <article class="panel article-list-panel"><div class="list-heading"><div><h2>Published articles</h2><span id="articleCount">0 articles</span></div><div class="search-field article-search"><span>Q</span><input id="articleSearch" type="search" placeholder="Search articles" /></div></div><div class="article-list" id="articleList"><p class="empty-state">Loading knowledge base...</p></div></article>
+            <article class="panel article-form-panel" id="articleFormPanel"><div class="panel-heading"><div><p class="panel-kicker">Knowledge editor</p><h2 id="articleFormTitle">Add an article</h2></div></div><form id="articleForm"><label for="articleTitle">Title</label><input id="articleTitle" required maxlength="500" placeholder="e.g. Refund processing times" /><label for="articleCategory">Category</label><input id="articleCategory" required maxlength="200" placeholder="Payments" /><label for="articleContent">Content</label><textarea id="articleContent" required rows="8" placeholder="Write the answer your support team wants the assistant to use..."></textarea><p class="form-help">Saving creates a new embedding for RAG search.</p><div class="form-actions"><button class="button button-dark" type="submit" id="saveArticle">Save article</button><button class="button button-light" type="button" id="clearArticle">Clear</button></div><p class="inline-feedback" id="articleFeedback"></p></form></article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="ticketModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ticketModalTitle"><div class="modal-heading"><div><p class="panel-kicker">Workspace action</p><h2 id="ticketModalTitle">Create a ticket</h2></div><button class="close-button" type="button" data-close-modal>x</button></div><form id="ticketForm"><div class="form-two-col"><div><label for="newCustomerName">Customer name</label><input id="newCustomerName" required placeholder="Alex Carter" /></div><div><label for="newCustomerEmail">Customer email</label><input id="newCustomerEmail" type="email" required placeholder="alex@example.com" /></div></div><label for="newTicketTitle">Subject</label><input id="newTicketTitle" required maxlength="500" placeholder="What does the customer need help with?" /><label for="newTicketDescription">Description</label><textarea id="newTicketDescription" required rows="5" placeholder="Describe the request in detail..."></textarea><div class="form-actions"><button class="button button-dark" type="submit" id="createTicketButton">Create and triage</button><button class="button button-light" type="button" data-close-modal>Cancel</button></div><p class="inline-feedback" id="ticketFeedback"></p></form></div>
+  </div>
+
+  <script src="dashboard.js?v=3"></script>
+</body>
+</html>

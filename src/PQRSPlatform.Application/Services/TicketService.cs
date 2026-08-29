@@ -10,15 +10,18 @@ namespace PQRSPlatform.Application.Services;
 public class TicketService
 {
     private readonly ITicketRepository _ticketRepository;
+    private readonly ITicketDeflectionRepository _deflectionRepository;
     private readonly IAiService _aiService;
     private readonly ICurrentTenant _currentTenant;
 
     public TicketService(
         ITicketRepository ticketRepository,
+        ITicketDeflectionRepository deflectionRepository,
         IAiService aiService,
         ICurrentTenant currentTenant)
     {
         _ticketRepository = ticketRepository;
+        _deflectionRepository = deflectionRepository;
         _aiService = aiService;
         _currentTenant = currentTenant;
     }
@@ -34,12 +37,16 @@ public class TicketService
             TenantId = tenantId,
             Title = request.Title,
             Description = request.Description,
+            CustomerName = request.CustomerName,
+            CustomerEmail = request.CustomerEmail,
+            ResolvedByRag = request.ResolvedByRag,
             SubmittedBy = request.SubmittedBy,
             Status = TicketStatus.Open,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
 
+        await ApplyTriageAsync(ticket);
         var created = await _ticketRepository.CreateAsync(ticket);
         return MapToResponse(created);
     }
@@ -53,12 +60,12 @@ public class TicketService
         return ticket is null ? null : MapToResponse(ticket);
     }
 
-    public async Task<IEnumerable<TicketResponseDto>> GetAllTicketsAsync()
+    public async Task<IEnumerable<TicketResponseDto>> GetAllTicketsAsync(TicketStatus? status = null, TicketPriority? priority = null)
     {
         var tenantId = _currentTenant.TenantId
             ?? throw new InvalidOperationException("Tenant context is required.");
 
-        var tickets = await _ticketRepository.GetAllAsync(tenantId);
+        var tickets = await _ticketRepository.GetAllAsync(tenantId, status, priority);
         return tickets.Select(MapToResponse);
     }
 
@@ -85,16 +92,55 @@ public class TicketService
         var ticket = await _ticketRepository.GetByIdAsync(id, tenantId);
         if (ticket is null) return null;
 
-        var classification = await _aiService.ClassifyTicketAsync(ticket.Description);
-
-        ticket.Type = classification.Type;
-        ticket.Priority = classification.Priority;
-        ticket.Sentiment = classification.Sentiment;
-        ticket.Summary = classification.Summary;
-        ticket.UpdatedAt = DateTime.UtcNow;
-
+        await ApplyTriageAsync(ticket);
         var updated = await _ticketRepository.UpdateAsync(ticket);
         return MapToResponse(updated);
+    }
+
+    public async Task<int> RecordDeflectionAsync(string message)
+    {
+        var tenantId = _currentTenant.TenantId
+            ?? throw new InvalidOperationException("Tenant context is required.");
+
+        var deflection = new TicketDeflection
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Message = message,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _deflectionRepository.CreateAsync(deflection);
+        return await _deflectionRepository.CountAsync(tenantId);
+    }
+
+    public async Task<int> GetDeflectionCountAsync()
+    {
+        var tenantId = _currentTenant.TenantId
+            ?? throw new InvalidOperationException("Tenant context is required.");
+
+        return await _deflectionRepository.CountAsync(tenantId);
+    }
+
+    private async Task ApplyTriageAsync(Ticket ticket)
+    {
+        try
+        {
+            var classification = await _aiService.ClassifyTicketAsync(ticket.Description);
+            ticket.Type = classification.Type;
+            ticket.Priority = classification.Priority;
+            ticket.Sentiment = classification.Sentiment;
+            ticket.Summary = classification.Summary;
+        }
+        catch
+        {
+            ticket.Type = TicketType.Other;
+            ticket.Priority = TicketPriority.Medium;
+            ticket.Sentiment = Sentiment.Neutral;
+            ticket.Summary = string.Empty;
+        }
+
+        ticket.UpdatedAt = DateTime.UtcNow;
     }
 
     private static TicketResponseDto MapToResponse(Ticket ticket) => new()
@@ -107,6 +153,9 @@ public class TicketService
         Status = ticket.Status,
         Sentiment = ticket.Sentiment,
         Summary = ticket.Summary,
+        CustomerName = ticket.CustomerName,
+        CustomerEmail = ticket.CustomerEmail,
+        ResolvedByRag = ticket.ResolvedByRag,
         SubmittedBy = ticket.SubmittedBy,
         AgentId = ticket.AgentId,
         CreatedAt = ticket.CreatedAt,

@@ -11,14 +11,14 @@
 
 A multi-tenant SaaS platform for managing **PQRS** (Petitions, Complaints, Claims, Suggestions) under the **Riwi employability training assessment**. It includes:
 
-- **Backend**: ASP.NET Core (Web API)
+- **Backend**: ASP.NET Core (Web API, .NET 10)
 - **Database**: PostgreSQL 16 + pgvector (vector embeddings)
 - **AI / RAG**: OpenAI embeddings + chat completions for RAG answers and automatic ticket triage
-- **Widget**: Vanilla JS embeddable widget (Shadow DOM)
+- **Widget**: Vanilla JS embeddable widget (Shadow DOM) with Yes/No deflection flow
 - **Real-time**: SignalR ticket notifications
 - **Deployment**: Docker Compose
 
-**Guiding principle** (from `AGENTS.md`): The assessment rubric in `contexto/Rubrica.docx` is the source of truth. Aims to maximize rubric compliance with the least complexity. English for all code/content. Multi-tenant isolation is critical.
+**Guiding principle** (from `AGENTS.md`): The assessment rubric in `contexto/Rubrica.docx` is the source of truth. Maximize rubric compliance with the least complexity. English for all code/content. Multi-tenant isolation is critical.
 
 ---
 
@@ -27,11 +27,12 @@ A multi-tenant SaaS platform for managing **PQRS** (Petitions, Complaints, Claim
 - **OS**: Windows, PowerShell 5.1 (not bash)
 - **Shell MUST use**: `command1; if ($?) { command2 }` (PowerShell does NOT support `&&`)
 - **Do NOT use `cd` in commands**; use the `workdir` parameter instead
-- **No Python, No Node, No npm, No Docker CLI available** on this machine
-- **Available**: .NET SDK version **10.0.400**
+- **No Python, No Node, No npm** on this machine
+- **Available**: .NET SDK version **10.0.400** and Docker Compose
 - **Temp work dir**: `C:\Users\rosel\AppData\Local\Temp\opencode` (pre-approved)
 - Conversation language with the user: **Spanish**
 - **Do not add code comments unless asked**
+- **Application Control caveat**: Windows "Application Control" intermittently blocks freshly-built DLLs in the test host (error 0x800711C7, `FileLoadException`). `dotnet build` always succeeds; `dotnet test`/`dotnet vstest` may fail to LOAD a given assembly (e.g., `PQRSPlatform.Infrastructure.dll` or `PQRSPlatform.API.dll`) for a period. This is environmental, NOT a code defect. A run that loads the assemblies passes all assertion-based tests (see §10).
 
 ---
 
@@ -41,7 +42,7 @@ A multi-tenant SaaS platform for managing **PQRS** (Petitions, Complaints, Claim
 Prueba de Desempeño/
 ├── AGENTS.md                     # Agent operating rules
 ├── README.md                     # User-facing docs (up to date)
-├── docker-compose.yml            # postgres + api (SD updated for db-first)
+├── docker-compose.yml            # postgres + api
 ├── Dockerfile                    # multi-stage .NET 10 build
 ├── database/
 │   └── init.sql                  # *** DATABASE FIRST schema (source of truth DB) ***
@@ -53,10 +54,10 @@ Prueba de Desempeño/
 ├── src/
 │   ├── PQRSPlatform.Domain/          # Entities, enums, interfaces (clean, no deps)
 │   ├── PQRSPlatform.Application/     # Services, DTOs, business logic
-│   ├── PQRSPlatform.Infrastructure/  # EF Core, repos, OpenAI, JWT, CurrentTenant
+│   ├── PQRSPlatform.Infrastructure/  # EF Core, repos, OpenAI, JWT, CurrentTenant, CORS provider
 │   └── PQRSPlatform.API/             # Controllers, Program.cs, middleware, SignalR hub
 ├── tests/
-│   └── PQRSPlatform.Tests/           # Unit tests
+│   └── PQRSPlatform.Tests/           # Unit tests (24 tests, manual fakes)
 └── widget/
     ├── pqrswidget.js                 # Vanilla JS widget (canonical)
     └── example.html                  # Embedding demo
@@ -72,132 +73,130 @@ Clean Architecture, dependency direction **Domain → Application → Infrastruc
 
 | Project | Responsibility | Key files |
 |---|---|---|
-| **Domain** | Entities, enums, interfaces (dependencies only on `Pgvector`) | `Entities/` (5), `Enums/` (5), `Interfaces/IAiService.cs` |
+| **Domain** | Entities, enums, interfaces (dependencies only on `Pgvector`) | `Entities/` (6), `Enums/` (5), `Interfaces/` |
 | **Application** | Services, DTOs, business rules | `Services/` (TicketService, KnowledgeBaseService, AiChatService, AuthService) |
-| **Infrastructure** | `AppDbContext`, repos, `OpenAiService`, `JwtTokenService`, `CurrentTenant` | `Data/AppDbContext.cs`, `Extensions/ServiceCollectionExtensions.cs` |
-| **API** | `Program.cs`, controllers, `TenantMiddleware`, `TicketHub` | `Controllers/` (4), `Middlewares/`, `Hubs/TicketHub.cs` |
+| **Infrastructure** | `AppDbContext`, repos, `OpenAiService`, `JwtTokenService`, `CurrentTenant`, `TenantCorsPolicyProvider` | `Data/`, `Extensions/`, `Services/`, `Cors/` |
+| **API** | `Program.cs`, controllers, `TenantMiddleware`, `TicketHub` | `Controllers/` (4), `Middlewares/`, `Hubs/` |
 
 DI wiring:
-- Infrastructure done in `ServiceCollectionExtensions.AddInfrastructureServices()` (registers DbContext, HttpClient for `OpenAiService`, all repos, `ITokenService`, `ICurrentTenant`).
-- Application done in `AddApplicationServices()` (from `Application/Extensions`).
-- API registers CORS, JWT auth, Swagger, SignalR, middleware.
+- Infrastructure in `ServiceCollectionExtensions.AddInfrastructureServices()`: DbContext, `AddHttpClient<IAiService, OpenAiService>` (typed client), all repos (incl. `ITicketDeflectionRepository`), `ITokenService`, `ICurrentTenant`.
+- Application in `AddApplicationServices()`.
+- API registers JWT auth, Swagger, SignalR, `TenantCorsPolicyProvider` (registered as `ICorsPolicyProvider` **scoped**, see §6), pipeline.
 
-### Domain entities (5)
-- **Tenant**: Id, Name, Slug, ApiKey, IsActive, CreatedAt
-- **User**: Id, TenantId, Email, PasswordHash, FullName, Role (Admin/Agent), IsActive, CreatedAt → FK Tenant
-- **Ticket**: Id, TenantId, Title, Description, Type, Priority, Status, Sentiment, Summary, SubmittedBy, AgentId, CreatedAt, UpdatedAt → FK Tenant, FK User(Agent); nav ICollection<TicketResponse>
-- **KnowledgeArticle**: Id, TenantId, Title, Content, Category, **Embedding (vector(1536))**, CreatedAt, UpdatedAt → FK Tenant
-- **TicketResponse**: Id, TicketId, TenantId, Message, AuthorId, IsFromAgent, CreatedAt → FK Ticket, FK User(Author)
+### Domain entities (6)
+- **Tenant**: Id, Name, Slug, ApiKey, **AllowedDomains (`TEXT[]`)**, IsActive, CreatedAt
+- **User**: Id, TenantId, Email, PasswordHash (PBKDF2), FullName, Role, IsActive, CreatedAt
+- **Ticket**: Id, TenantId, Title, Description, Type, Priority, Status, Sentiment, Summary, **CustomerName, CustomerEmail, ResolvedByRag**, SubmittedBy, AgentId, CreatedAt, UpdatedAt
+- **KnowledgeArticle**: Id, TenantId, Title, Content, Category, **Embedding (vector(1536))**, CreatedAt, UpdatedAt
+- **TicketResponse**: Id, TicketId, TenantId, Message, AuthorId, IsFromAgent, CreatedAt
+- **TicketDeflection**: Id, TenantId, Message, CreatedAt (deflection metric, no ticket created)
 
 ### Enums
-- `UserRole`: Admin, Agent
-- `TicketType`: Question, Complaint, Claim, Suggestion, Other
-- `TicketPriority`: Low, Medium, High, Critical
-- `TicketStatus`: Open, InProgress, Resolved, Escalated
+- `UserRole`: Admin, Agent — `TicketType`: Question, Complaint, Claim, Suggestion, Other
+- `TicketPriority`: Low, Medium, High, Critical — `TicketStatus`: Open, InProgress, Resolved, Escalated
 - `Sentiment`: Positive, Neutral, Negative
 
 ---
 
-## 5. Database — DATABASE FIRST (recent change)
+## 5. Database — DATABASE FIRST
 
-**Decision**: Migrated away from EF Core Code-First (migrations) to **Database First** per user request. User dislikes migrations and prefers the database defined explicitly.
+**Decision**: Database First. `database/init.sql` is the single source of truth.
 
 ### Current state
-- **`database/init.sql`** is the single source of truth for the schema. It:
-  1. Enables `CREATE EXTENSION IF NOT EXISTS vector`
-  2. Creates ENUM types (`user_role`, `ticket_type`, `ticket_priority`, `ticket_status`, `sentiment_type`) with `DO $$ BEGIN ... EXCEPTION WHEN duplicate_object` guard
-  3. Creates all 5 tables with FKs and `gen_random_uuid()` defaults, `TIMESTAMPTZ` defaults to `NOW()`
-  4. Creates **B-Tree composite indexes** `(TenantId, Id)` on all tables, `(TenantId, Email)` unique on Users, `(TenantId, Status)` on Tickets, `(TenantId, Category)` on KnowledgeArticles
-  5. Creates **HNSW vector index** on `KnowledgeArticles.Embedding` with `vector_cosine_ops` (`m=16, ef_construction=64`)
-  6. Seeds **demo tenant** (`a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11`, slug `demo`, apikey `demo-api-key-12345`) and **admin user** (`b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22`, email `admin@demo.com`, role Admin) with precomputed SHA256 hash of `Admin123!`
-
-### Removed (no longer exist)
-- `Migrations/` folder (EF Core migration files)
-- `AppDbContextFactory.cs`
-- NuGet package `Microsoft.EntityFrameworkCore.Design` from Infrastructure
+- `database/init.sql`:
+  1. `CREATE EXTENSION IF NOT EXISTS vector`
+  2. ENUM types with `duplicate_object` guards
+  3. Tables with FKs and `gen_random_uuid()` defaults
+  4. **B-Tree indexes**: `(TenantId, Id)` on all tables, `(TenantId, Email)` unique on Users, **`(TenantId, Status)` and `(TenantId, Priority)`** on Tickets, `(TenantId, Category)` on KnowledgeArticles
+  5. **HNSW vector index** on `KnowledgeArticles.Embedding` (`vector_cosine_ops`, m=16, ef_construction=64)
+  6. Seeds demo tenant (slug `demo`, apikey `demo-api-key-12345`, `AllowedDomains` = `['localhost','127.0.0.1']`) and admin user (`admin@demo.com`) with a **PBKDF2 hash of `Admin123!`** (format `PBKDF2$100000$<salt>$<hash>`)
+  7. Uses `ADD COLUMN IF NOT EXISTS` guard clauses so re-runs on an existing DB upgrade in place
 
 ### AppDbContext
-- `AppDbContext.cs` now has **no migration/database-update logic**. It calls `modelBuilder.HasPostgresExtension("vector")` and configures all entities, enums (stored as strings via `HasConversion<string>()`), FK behaviors (`Cascade` for Tenant, `SetNull` for Agent/Author), composite indexes, and **EF Core global query filters** (`HasQueryFilter(t => t.Tenant!.IsActive)` on User/Ticket/KnowledgeArticle).
-- Column types confirmed in `OnModelCreating`: `Embedding` is `HasColumnType("vector(1536)")`.
+- `AppDbContext.cs` has no migration logic. Configures native PostgreSQL ENUM mappings, pgvector support, FK behaviors, composite indexes, global query filters (`HasQueryFilter(t => t.Tenant!.IsActive)`), `AllowedDomains` as `text[]`, and `DbSet<TicketDeflection>`. `ServiceCollectionExtensions` calls `UseVector()` and maps the native ENUMs with `NpgsqlNullNameTranslator` because the SQL seed values use PascalCase (`Admin`, `Medium`, etc.).
 
 ### How the schema gets applied
-- In Docker: `docker-compose.yml` mounts `./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql`. Postgres runs it on first container start (**only when the volume is empty**).
+- Docker: `./database/init.sql` mounted to `/docker-entrypoint-initdb.d/01-init.sql` (runs only when the volume is empty).
 - **To modify schema**: edit `init.sql`, then `docker-compose down -v`, then `docker-compose up -d`.
-- NOTE: In `ServiceCollectionExtensions.cs`, the Npgsql options still call `npgsql.MigrationsAssembly(...)`. This is harmless but can be considered for cleanup; it does not run migrations. Since MigrationsAssembly was removed of `Design` package, verify this doesn't break — build currently succeeds (see §10). **Confirm at runtime** there's no attempt to run migrations.
+- Dev-time bootstrap WITHOUT Docker is NOT wired (see §10 open item #2).
 
 ---
 
 ## 6. AI / RAG Implementation
 
-Full RAG flow implemented and real (not simulated).
+Real RAG flow, not simulated.
 
 ### Components
 - **`OpenAiService`** (`Infrastructure/Services/OpenAiService.cs`) implements `IAiService`:
-  - `GenerateEmbeddingAsync(text)` → POST `/v1/embeddings` using `OPENAI_MODEL` (default `text-embedding-3-small`), returns `float[]`
-  - `ClassifyTicketAsync(description)` → POST `/v1/chat/completions`, returns JSON `{type, priority, sentiment, summary}`, parsers enums, temperature 0.2
-  - `SearchKnowledgeBaseAsync(embedding, tenantId, topK)` → EF query on `KnowledgeArticles` filtered by `TenantId`, computes cosine distance (`a.Embedding.CosineDistance(queryVector)`), orders desc, takes topK
-  - `GenerateRagResponseAsync(userMessage, knowledgeContext)` → chat completion with system prompt; if no context uses a fallback "no results" prompt; if context present grounds response in KB
-- **`AiChatService`** (`Application/Services/AiChatService.cs`): orchestrates RAG + threshold + auto-ticket creation for complaints/claims.
-- **`KnowledgeBaseService`** (`Application/Services/`): CRUD + embeddings on articles.
-- **Threshold**: env var `RAG_SIMILARITY_THRESHOLD` (default `0.7`). Results below are filtered out.
-- **Model config**: `OPENAI_CHAT_MODEL` (default `gpt-4o-mini`), `OPENAI_MODEL` (embeddings).
-
-### Prompts documented
-- Chat response prompt and triage classification prompt logic documented in README §"RAG Prompt Design".
+  - Injects `IConfiguration`; reads `OPENAI_API_KEY` (or `OpenAi:ApiKey`) and sets `Authorization: Bearer` header once; `BaseAddress = https://api.openai.com/`; uses relative paths.
+  - `GenerateEmbeddingAsync` → `OPENAI_EMBEDDING_MODEL` (fallback `OpenAi:EmbeddingModel`, default `text-embedding-3-small`).
+  - `ClassifyTicketAsync` / `GenerateRagResponseAsync` → `OPENAI_CHAT_MODEL` (fallback `OpenAi:Model`, default `gpt-4o-mini`). Triage response is parsed as JSON with a markdown-fence-stripping fallback (`ExtractJsonObject`).
+  - `SearchKnowledgeBaseAsync` orders by **`1 - CosineDistance`** descending (similarity), filtered by `TenantId`.
+- **`AiChatService`** (`Application/Services/AiChatService.cs`): embeds message, searches KB, filters by `RAG_SIMILARITY_THRESHOLD`, builds context, generates response. Returns `ChatResponse { Reply, HasContext }`. **No auto-ticket creation** — ticket creation now only happens via the deflection flow (see Widget).
+- **`TicketService`**: `CreateTicketAsync` runs **automatic triage on persistence** (provider failure → safe defaults Other/Medium/Neutral). Supports `GET` filters by status/priority. `RecordDeflectionAsync` increments the per-tenant deflection count without creating a ticket.
+- **Similarity semantics**: `Similarity = 1 - CosineDistance` (higher = more similar). Threshold default `0.7`; the local Docker demo uses `RAG_SIMILARITY_THRESHOLD=0.6` so the seeded refund example is retrieved reliably.
 
 ---
 
 ## 7. Multi-Tenancy & Security
 
-- **`TenantMiddleware`** (`API/Middlewares/TenantMiddleware.cs`) resolves tenant:
-  1. Authenticated endpoints: JWT `tenant_id` claim
-  2. Widget endpoints: `X-Tenant-Id` header OR `apikey` query parameter
-- **EF Core global query filters** + repository-level filters enforce isolation at DB level. **Never rely on frontend filters.**
-- **JWT**: issued by `AuthController`/`AuthService`, validated in `Program.cs` (Issuer, Audience, Lifetime, SigningKey), symmetric key from `JWT_SECRET` (min 32 chars).
-- **CORS**: policy "DynamicCors" driven by `CORS_ORIGINS` env var (comma-separated) → `WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()`. This is configurable-per-deployment, not DB-per-tenant (acceptable trade-off).
-- **Secrets**: all via env vars; no secrets hardcoded in code/repo (demo seed contains only a demo apikey, dev JWT default).
+- **`TenantMiddleware`** resolves tenant: JWT `tenant_id` claim (authenticated) → `X-Tenant-Id` header → `apikey` query param.
+- **Repository/service-level filters** enforce isolation on read/write/search/update/delete and on vector searches. `CurrentTenant` reads from `HttpContext.Items` or claims.
+- **JWT**: `JwtTokenService` reads `Jwt:Secret`/`Jwt:Issuer`/`Jwt:Audience` from config (default issuer/audience `PQRSPlatform`), matching `Program.cs` validation. `Program.cs` copies the `JWT_SECRET` environment value into `Jwt:Secret` so signing and validation use the same key. **Historical bugs fixed**: token was hardcoded to lowercase `pqrs-platform`, and Docker signing/validation could otherwise use different secrets, causing 401 on every protected call.
+- **CORS — dynamic per tenant** (`Infrastructure/Cors/TenantCorsPolicyProvider.cs`, registered as `ICorsPolicyProvider` **scoped**, since it depends on the scoped `ITenantRepository` — registering it as singleton throws `InvalidOperationException: Cannot resolve scoped service ... from root provider`): on each request with an `Origin`, resolves the tenant by `AllowedDomains` host match and returns a policy allowing that exact origin, all **methods** (`Methods: *` — required or the browser blocks preflight), all headers and credentials. `CORS_ORIGINS` env serves as a dev origin allow-list fallback.
+- **SignalR** (`Hubs/TicketHub.cs`): `[Authorize]`; on connect auto-joins `tenant_{tenant_id}` from the JWT claim; `JoinTenantGroup`/`NotifyTicketCreated`/`NotifyTicketUpdated` **only use the caller's own tenant claim** (previously a client could pass an arbitrary tenant id — fixed).
+- **Passwords**: PBKDF2 (SHA-256, 100 000 iterations, 16-byte random salt) replacing the former unsalted SHA-256.
+- **Secrets**: env vars / config only; no secrets in code (demo seed credentials are non-secret dev values).
 
 ---
 
 ## 8. API Endpoints
 
-### Public (Widget) — no JWT
-| Method | Endpoint |
-|---|---|
-| POST | `/api/widget/chat` |
-| POST | `/api/widget/ticket` |
+### Public (Widget) — tenant-scoped, no JWT
+| Method | Endpoint | Notes |
+|---|---|---|
+| POST | `/api/v1/widget/rag-search` | `{ message }` → `{ reply, hasContext }` |
+| POST | `/api/v1/widget/deflections` | `{ message }` → `{ deflectedTicketCount }` |
+| POST | `/api/v1/widget/tickets` | `{ title, description, customerName, customerEmail }` |
 
 Widget auth: `X-Tenant-Id` header or `apikey` query param.
 
 ### Protected (JWT required)
 | Method | Endpoint |
 |---|---|
-| POST | `/api/auth/login`, `/api/auth/register` |
-| GET | `/api/tickets`, `/api/tickets/{id}` |
-| POST | `/api/tickets`, `/api/tickets/{id}/triage` |
-| PUT | `/api/tickets/{id}/status` |
-| GET | `/api/knowledge`, `/api/knowledge/{id}`, `/api/knowledge/search` |
-| POST | `/api/knowledge` |
-| PUT | `/api/knowledge/{id}` |
-| DELETE | `/api/knowledge/{id}` |
+| POST | `/api/v1/auth/login`, `/api/v1/auth/register` |
+| GET | `/api/v1/tickets?status=&priority=` (filters optional) |
+| GET | `/api/v1/tickets/{id}` |
+| POST | `/api/v1/tickets` (auto-triage) |
+| PUT | `/api/v1/tickets/{id}/status` |
+| POST | `/api/v1/tickets/{id}/triage` |
+| GET | `/api/v1/kb-articles`, `/api/v1/kb-articles/{id}`, POST, PUT, DELETE |
+| POST | `/api/v1/kb-articles/search` |
 
 ### SignalR
-- Hub `TicketHub` at `/hubs/tickets`. `[Authorize]`. Groups by `tenant_{tenantId}`. On connect, auto-joins group from JWT `tenant_id` claim. Methods: `JoinTenantGroup`, `NotifyTicketCreated`, `NotifyTicketUpdated` (broadcast to tenant group).
+- `TicketHub` at `/hubs/tickets`. `[Authorize]`. Groups `tenant_{tenantId}` derived from the JWT claim only.
+
+### Static files
+- API serves `widget/pqrswidget.js` and `widget/example.html` (committed as physical files under `src/PQRSPlatform.API/wwwroot/widget/`, kept in sync with the canonical `widget/` copies; `app.UseStaticFiles()` enabled). A previous `csproj` `<None Link="wwwroot\...">` workaround broke the Docker Linux build (`MSB3030: Could not copy ... /src/widget/...`) and was removed.
+- API serves the visual authentication console from `wwwroot/auth/` at `/` and `/auth/index.html` (with `/auth` redirect). It connects Login/Register to `/api/v1/auth/...`, stores the JWT in browser storage, and loads the authenticated ticket queue.
+- API serves the authenticated operations dashboard from `wwwroot/dashboard/` at `/dashboard/index.html`. It provides overview metrics, ticket search/filter/detail/status/triage actions, knowledge article CRUD, deflection metrics, and links to the widget and Swagger.
+- API serves the SuperAdmin platform dashboard from `wwwroot/platform/` at `/platform/index.html` (with `/platform` redirect). It calls the SuperAdmin-only `/api/v1/platform/tenants` endpoint to list workspaces and provision a tenant plus its first Admin in one operation.
 
 ---
 
 ## 9. Widget (Vanilla JS)
 
-- File: `widget/pqrswidget.js` (canonical). Served at `/widget/pqrswidget.js` by API (static file — verify this mapping).
-- **Shadow DOM** (`attachShadow({mode:'open'})`) for style isolation.
-- **Vanilla JS only** — NO framework (assessment requires this).
-- **Two phases**: chat (`_phase='chat'`) and ticket form (`showTicketForm()`).
-- **Prefixed classes** (all start `pqrs-`) to avoid host-page collisions.
-- **Async states**: loading spinner, success, error messages; `fetch()`/`async` — resilient to API/network errors.
-- **Embedding**: one script tag:
+- File: `widget/pqrswidget.js` (canonical). Served by the API at `/widget/pqrswidget.js`.
+- **Shadow DOM** for style isolation; prefixed `pqrs-` classes; pure vanilla JS.
+- **Flow**: chat (`/api/v1/widget/rag-search`) → bot answer → if `hasContext`, show **Yes/No** "Did this answer your question?":
+  - **Yes** → `POST /api/v1/widget/deflections` (records deflection metric, NO ticket).
+  - **No** → ticket form (**Name, Email, Subject, Description**) → `POST /api/v1/widget/tickets`.
+  - No context found → "+ Create a support ticket" button (form).
+- **States**: loading spinner, sending disable, system success, error, and network-failure handling (UI stays usable).
+- **Embedding** (both `data-tenant` and `data-tenant-id` supported):
   ```html
   <script src="http://localhost:5000/widget/pqrswidget.js"
-          data-tenant-id="YOUR_TENANT_ID" data-api-url="http://localhost:5000"></script>
+          data-tenant="YOUR_TENANT_ID" data-api-url="http://localhost:5000"></script>
   ```
 
 ---
@@ -205,37 +204,20 @@ Widget auth: `X-Tenant-Id` header or `apikey` query param.
 ## 10. Build & Verification Status
 
 ### Current build
-- `dotnet build PQRSPlatform.slnx` → **0 errors** ✅ (last verified after db-first migration)
+- `dotnet build PQRSPlatform.slnx` → **0 warnings, 0 errors** ✅ (verified after all fixes).
 
-### How to run / test on this machine (NO Docker make-real available)
+### Tests
+- **24 unit tests** in `tests/PQRSPlatform.Tests`, using **manual fakes** (no mocking packages). Coverage: registration/login + PBKDF2 (incl. acceptance of the `init.sql` seed hash), JWT issuer/audience alignment + rejection of a mismatched issuer, RAG `HasContext` threshold behavior + tenant isolation, auto-triage applied/fallback, ticket status/priority filters, per-tenant tick/deflection isolation, dynamic CORS allow/deny.
+- Command: `dotnet test` (or `dotnet vstest artifacts\test-publish\PQRSPlatform.Tests.dll`).
+- **Environment caveat**: Windows Application Control intermittently blocks loading freshly-built assemblies in the test host (`FileLoadException`, 0x800711C7) — e.g., a run where `PQRSPlatform.Infrastructure.dll` was blocked: **18/24 passed, 6 failed (all are `FileLoadException`, no assertion failures)**. An earlier run with only `API.dll` blocked: **21/24 passed**. The suite is expected to pass 24/24 in a normal environment.
+
+### How to run
 ```powershell
-# Build
 dotnet build PQRSPlatform.slnx
-
-# Test (unit tests)
-dotnet test tests/PQRSPlatform.Tests
-
-# Run API (needs DB + env vars)
-# Note: no PG/Pgvector locally preinstalled; docker-compose is the intended path though Docker CLI is NOT available here
+dotnet test
+# API needs Postgres+pgvector (docker-compose) + env vars (OPENAI_API_KEY, JWT_SECRET)
+# In non-Production `dotnet run`, the API also loads a root `.env` automatically.
 ```
-
-### Known considerations / open items
-1. **Runtime database creation**: Since there are no migrations now, the schema is applied **only** by the Docker init script. For local dev, either run Postgres with pgvector and apply `database/init.sql` manually, or use `EnsureCreated()` on startup. **Not yet wired** — decide whether to add a dev-time bootstrap (e.g., run `init.sql` on startup in Development) so the API works outside Docker. **This is the main gap to resolve.**
-2. `MigrationsAssembly` remnant in `ServiceCollectionExtensions.cs` — verify it doesn't cause issues; consider removing for cleanliness.
-3. Confirm Swagger/static widget file serving works at runtime.
-4. Verify SignalR + JWT handshake works (needs running system).
-
-### Rubric estimate (from last full review)
-| Component | Max | Est. |
-|---|---|---|
-| Backend | 25 | 20 |
-| Database | 20 | 16 |
-| IA/RAG | 25 | 22 |
-| Widget | 15 | 15 |
-| Architecture | 15 | 15 |
-| **Total** | **100** | **~88** |
-
-Full per-criterion verification tables are in the previous session's summary (see §12).
 
 ---
 
@@ -244,31 +226,34 @@ Full per-criterion verification tables are in the previous session's summary (se
 | Variable | Purpose | Default |
 |---|---|---|
 | `DATABASE_URL` | Npgsql connection string | `Host=localhost;Port=5432;Database=pqrs_platform;Username=postgres;Password=postgres` |
-| `JWT_SECRET` | Symmetric signing key (auto-loaded into `Jwt:Secret`) | required (dev fallback in compose) |
+| `JWT_SECRET` | Symmetric signing key (maps to `Jwt:Secret`) | required (dev fallback in compose) |
 | `OPENAI_API_KEY` | OpenAI key (maps to `OpenAi:ApiKey`) | - |
-| `OPENAI_MODEL` | Embeddings model | `text-embedding-3-small` |
-| `OPENAI_CHAT_MODEL` | Chat model for RAG responses | `gpt-4o-mini` |
-| `CORS_ORIGINS` | Allowed origins comma-separated | `*` (compose) / `http://localhost:3000` (code) |
-| `RAG_SIMILARITY_THRESHOLD` | Min cosine similarity for RAG context | `0.7` |
+| `OPENAI_EMBEDDING_MODEL` | Embeddings model | `text-embedding-3-small` |
+| `OPENAI_CHAT_MODEL` | Chat model (triage + RAG responses) | `gpt-4o-mini` |
+| `CORS_ORIGINS` | Development CORS origins (comma-separated) | `http://localhost:3000,http://localhost:5173` |
+| `RAG_SIMILARITY_THRESHOLD` | Min similarity (1 - cosine distance) for RAG context | `0.7` |
 
-Also read from `appsettings.json` via `Jwt:Issuer`, `Jwt:Audience`, `Jwt:Secret`, `OpenAi:ApiKey`, `OpenAi:Model`, `Cors:Origins`, `ConnectionStrings:DefaultConnection`.
+Also read from `appsettings.json`: `Jwt:Secret/Issuer/Audience/ExpirationMinutes`, `OpenAi:ApiKey/Model/EmbeddingModel`, `Cors:Origins`, `ConnectionStrings:DefaultConnection`.
 
 ---
 
 ## 12. Session history (decisions & fixes made)
 
-- Built complete Clean Architecture scaffold (Domain/Application/Infrastructure/API/Tests) in `PQRSPlatform.slnx`.
-- Implemented 5 entities + 5 enums + `IAiService`.
-- Implemented application services, infrastructure, JWT auth, CORS, SignalR, swagger.
-- Built vanilla-JS widget with Shadow DOM, 2 phases, async states; added `example.html`.
-- Added multi-stage Dockerfile + docker-compose (postgres pgvector + api) with healthcheck.
-- Fixed gap: added HNSW vector index (was missing) now in `database/init.sql`.
-- Fixed gap: RAG now actually calls OpenAI chat with KB context (`GenerateRagResponseAsync`).
-- Made `RAG_SIMILARITY_THRESHOLD` configurable.
-- Added `apikey` query param support in TenantMiddleware.
-- Documented prompts + threshold in README.
-- **Recent**: Converted from EF migrations to **Database First** (`database/init.sql`), removed `Migrations/`, `AppDbContextFactory.cs`, `Microsoft.EntityFrameworkCore.Design`. Build = 0 errors.
-- Full rubric review → ~88/100 estimated; remaining top candidate for improvement is dev-time DB bootstrap (see §10 open item #1).
+Latest session (2026-08-28):
+1. **JWT fix**: token issuer/audience now read from config (`PQRSPlatform`), fixing 401 on all protected endpoints.
+2. **RAG fix**: similarity = `1 - cosine_distance`, ordered descending in repo + `OpenAiService`; `AiChatService` filters `>= threshold` correctly.
+3. **OpenAI fixes**: typed `HttpClient` now sends `Authorization: Bearer`; distinct `OPENAI_EMBEDDING_MODEL` / `OPENAI_CHAT_MODEL` env vars (embedding model is no longer the chat model); BaseAddress + relative URLs; robust JSON parse (strips markdown fences) in triage.
+4. **Assessment flow**: routes renamed to literal `/api/v1/...` (`widget/rag-search`, `widget/deflections`, `widget/tickets`, `auth/login`, `auth/register`, `tickets`, `tickets/{id}/status|triage`, `kb-articles/...`); widget uses Yes/No deflection flow; removed auto-ticket creation from chat; added `TicketDeflections` entity/table/repo/service/endpoint.
+5. **Tickets**: added `CustomerName`, `CustomerEmail`, `ResolvedByRag`; **auto-triage at persistence** with provider-failure fallback; `GET /api/v1/tickets` filters by `status`/`priority`; `(TenantId, Priority)` index added; DTO/entity updated.
+6. **Multi-tenant CORS**: `TenantCorsPolicyProvider` (Infrastructure) allows origins in tenant `AllowedDomains`; `Tenant.AllowedDomains` column added (`TEXT[]`); `ITenantRepository.GetByDomainAsync`.
+7. **SignalR isolation fix**: hub methods now only group/broadcast using the caller's JWT tenant claim (could previously join an arbitrary tenant group).
+8. **PBKDF2**: password hashing upgraded (format `PBKDF2$100000$...`); seed hash in `init.sql` matches `Admin123!` (verified by test).
+9. **Cleanup**: removed duplicate `ICurrentTenant` registration; removed `MigrationsAssembly` remnant; removed unused `openaiModel`/`openaiApiKey` vars; removed unused `Microsoft.Extensions.Http` package (covered by FrameworkReference); added `FrameworkReference Microsoft.AspNetCore.App` to Infrastructure (for the CORS provider).
+10. **Static files**: API serves `/widget/pqrswidget.js` and `/widget/example.html`.
+11. **Tests**: replaced empty `UnitTest1.cs` with 24 real tests (manual fakes). (Earlier: empty test file.)
+12. **Visual application**: added `/auth/index.html` Login/Register and `/dashboard/index.html` with ticket operations, knowledge base CRUD, metrics, JWT session handling, responsive navigation, and widget/API links.
+13. **Runtime fixes**: enabled pgvector with `UseVector()`, mapped PostgreSQL native ENUMs with `NpgsqlNullNameTranslator`, synchronized `JWT_SECRET` for token signing/validation, and configured the Docker RAG threshold through `RAG_SIMILARITY_THRESHOLD`.
+14. **Platform provisioning**: added `SuperAdmin`, platform tenant seed, `/platform/index.html`, and protected `POST/GET /api/v1/platform/tenants` for workspace creation with the first tenant Admin.
 
 ---
 
@@ -278,17 +263,16 @@ Also read from `appsettings.json` via `Jwt:Issuer`, `Jwt:Audience`, `Jwt:Secret`
 - Read `contexto/` (assessment + rubric) as source of truth before work.
 - Priorities: mandatory requirements > multi-tenant security > end-to-end function > high-value rubric > stability > code quality > docs > visuals.
 - English ONLY for code/comments/content.
-- Yes, existing code is a base to evaluate, not authority; fix bugs found.
-- **Testing rule**: don't consider done because it compiles — build, test, run, test flows, fix, retest. Priorities: auth, authz, tenant isolation, RAG, vector search, ticket CRUD, triage, widget, CORS, Docker, errors.
+- Existing code is a base to evaluate, not authority; fix bugs found.
+- **Testing rule**: don't consider done because it compiles — build, test, run, test flows, fix, retest.
 - Verify rubric before finalizing; don't claim something verified you didn't check.
 
 ---
 
 ## 14. Recommended next steps (for the incoming agent)
 
-1. **Resolve the #1 open item**: add dev-time DB bootstrap (apply `database/init.sql` on startup in Development, or use `EnsureCreated()`) so the API is functional without Docker. This also lets you actually run + test flows.
-2. Clean up the `MigrationsAssembly` remnant in `ServiceCollectionExtensions.cs`.
-3. Run the app (if DB available) and verify: auth login, tenant isolation on tickets, RAG flow, widget chat + ticket, SignalR notification, CORS.
-4. Run unit tests (`dotnet test tests/PQRSPlatform.Tests`).
-5. If the user wants a higher rubric score, consider: true per-tenant CORS from DB and documenting index/partitioning rationale; otherwise current state is solid (~88/100).
-6. Keep README and this handover doc up to date.
+1. **Run the whole system** where Docker/OpenAI are available: `docker-compose up -d`, login with `admin@demo.com` / `Admin123!`, exercise auth, ticket CRUD + auto-triage, KB article CRUD + search, widget rag-search/deflections/tickets flow, SignalR, and per-tenant CORS (set `AllowedDomains` per tenant and test origin blocking). Confirm triage returns valid JSON from OpenAI (SDK version differences can change chat-completion payload shapes).
+2. **Dev-time DB bootstrap (open item)**: consider applying `database/init.sql` on startup in Development (or `EnsureCreated()`) so the API runs without Docker. Not wired yet — decision pending.
+3. Run the full test suite in a normal environment (this machine's Application Control intermittently blocks freshly-built DLLs; see §2/§10).
+4. If a tenant needs distinct widget behavior, confirm `GetByDomainAsync` multi-tenant matching is sufficient (currently returns the first active tenant matching the host — fine for unique production domains).
+5. Keep README and this handover up to date.

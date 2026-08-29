@@ -12,6 +12,9 @@ public record TicketResponse
     public TicketStatus Status { get; init; }
     public Sentiment Sentiment { get; init; }
     public string Summary { get; init; } = string.Empty;
+    public string CustomerName { get; init; } = string.Empty;
+    public string CustomerEmail { get; init; } = string.Empty;
+    public bool ResolvedByRag { get; init; }
     public string SubmittedBy { get; init; } = string.Empty;
     public Guid? AgentId { get; init; }
     public DateTime CreatedAt { get; init; }

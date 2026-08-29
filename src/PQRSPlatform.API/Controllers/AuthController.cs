@@ -5,7 +5,7 @@ using PQRSPlatform.Application.Services;
 namespace PQRSPlatform.API.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/v1/auth")]
 public class AuthController : ControllerBase
 {
     private readonly AuthService _authService;
@@ -18,6 +18,9 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] AuthRequest request)
     {
+        if (HttpContext.Items["TenantId"] is not Guid)
+            return BadRequest(new { message = "Workspace ID is required. Please provide a valid tenant in the form." });
+
         try
         {
             var result = await _authService.LoginAsync(request);
@@ -35,6 +38,9 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
+        if (HttpContext.Items["TenantId"] is not Guid)
+            return BadRequest(new { message = "Workspace ID is required. Please provide a valid tenant in the form." });
+
         try
         {
             var authRequest = new AuthRequest

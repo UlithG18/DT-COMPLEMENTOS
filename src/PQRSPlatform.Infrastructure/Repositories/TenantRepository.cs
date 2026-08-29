@@ -29,6 +29,11 @@ public class TenantRepository : ITenantRepository
         return await _context.Tenants.FirstOrDefaultAsync(t => t.ApiKey == apiKey && t.IsActive);
     }
 
+    public async Task<Tenant?> GetByDomainAsync(string host)
+    {
+        return await _context.Tenants.FirstOrDefaultAsync(t => t.AllowedDomains.Contains(host) && t.IsActive);
+    }
+
     public async Task<IEnumerable<Tenant>> GetAllAsync()
     {
         return await _context.Tenants.ToListAsync();

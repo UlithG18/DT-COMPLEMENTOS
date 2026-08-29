@@ -20,10 +20,17 @@ public class TicketRepository : ITicketRepository
         return await _context.Tickets.FirstOrDefaultAsync(t => t.Id == id && t.TenantId == tenantId);
     }
 
-    public async Task<IEnumerable<Ticket>> GetAllAsync(Guid tenantId)
+    public async Task<IEnumerable<Ticket>> GetAllAsync(Guid tenantId, TicketStatus? status = null, TicketPriority? priority = null)
     {
-        return await _context.Tickets
-            .Where(t => t.TenantId == tenantId)
+        var query = _context.Tickets.Where(t => t.TenantId == tenantId);
+
+        if (status.HasValue)
+            query = query.Where(t => t.Status == status.Value);
+
+        if (priority.HasValue)
+            query = query.Where(t => t.Priority == priority.Value);
+
+        return await query
             .OrderByDescending(t => t.CreatedAt)
             .ToListAsync();
     }

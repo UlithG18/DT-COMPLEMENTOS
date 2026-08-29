@@ -34,13 +34,13 @@ Clean Architecture with strict separation: Domain -> Application -> Infrastructu
 |----------|-------------|---------|
 | `DATABASE_URL` | PostgreSQL connection string | `Host=localhost;Port=5432;Database=pqrs_platform;Username=postgres;Password=postgres` |
 | `JWT_SECRET` | Secret key for JWT signing (min 32 chars) | - |
-| `JWT_EXPIRATION_HOURS` | JWT token expiration | `24` |
 | `OPENAI_API_KEY` | OpenAI API key | - |
-| `OPENAI_MODEL` | OpenAI model for chat | `gpt-4o-mini` |
-| `OPENAI_EMBEDDING_MODEL` | OpenAI embedding model | `text-embedding-3-small` |
-| `CORS_ORIGINS` | Allowed origins (comma-separated) | `*` |
+| `OPENAI_CHAT_MODEL` | Chat model for triage and RAG responses | `gpt-4o-mini` |
+| `OPENAI_EMBEDDING_MODEL` | Embedding model | `text-embedding-3-small` |
+| `CORS_ORIGINS` | Development origins allowed by CORS (comma-separated) | `http://localhost:3000,http://localhost:5173` |
 | `RAG_SIMILARITY_THRESHOLD` | Minimum cosine similarity for RAG results (0.0-1.0) | `0.7` |
-| `OPENAI_CHAT_MODEL` | Model for RAG responses | `gpt-4o-mini` |
+
+API keys can also be provided via the `OpenAi:*` configuration section (`appsettings.json`).
 
 ## Quick Start
 
@@ -66,6 +66,26 @@ dotnet run --project src/PQRSPlatform.API
 
 The API will be available at `http://localhost:5000` with Swagger at `/swagger`.
 
+### Visual Pages
+
+- **Login/Register**: `/` or `/auth/index.html`
+- **Operations dashboard**: `/dashboard/index.html` (available after authentication)
+- **Platform administration**: `/platform/index.html` (SuperAdmin only)
+- **Widget demo**: `/widget/example.html`
+- The authentication screen connects to `/api/v1/auth/login` and `/api/v1/auth/register`, stores the JWT locally, and redirects to the authenticated operations dashboard.
+- The dashboard includes ticket metrics, queue filters, ticket status updates, AI re-triage, knowledge article management, deflection metrics, and links to the widget and API docs.
+- SuperAdmins can provision workspaces and their first Admin from the platform dashboard through `POST /api/v1/platform/tenants`.
+
+### Platform Demo Access
+
+```text
+Email: superadmin@pqrs.local
+Password: SuperAdmin123!
+Workspace ID: c0ffee00-1234-4000-8000-000000000001
+```
+
+After signing in with this account, the application opens the platform administration dashboard. A normal Admin or Agent opens the tenant operations dashboard instead.
+
 ## Database
 
 PostgreSQL with pgvector extension for vector similarity search. Uses a **Database First** approach with a SQL initialization script.
@@ -76,11 +96,12 @@ The database schema is defined in `database/init.sql` and runs automatically whe
 
 ### Entities
 
-- **Tenant** - Multi-tenant organization
+- **Tenant** - Multi-tenant organization with allowed domains for CORS
 - **User** - Agents and admins within a tenant
-- **Ticket** - PQRS tickets with type, priority, status, sentiment
+- **Ticket** - PQRS tickets with type, priority, status, sentiment, triage summary
 - **KnowledgeArticle** - Articles with vector embeddings for RAG
 - **TicketResponse** - Ticket response messages
+- **TicketDeflection** - Metric recording questions resolved by the RAG assistant
 
 ### Initialization
 
@@ -88,8 +109,8 @@ The SQL script:
 1. Enables the `vector` extension
 2. Creates custom ENUM types
 3. Creates all tables with proper constraints
-4. Creates B-Tree and HNSW vector indexes
-5. Seeds a demo tenant and admin user
+4. Creates B-Tree indexes (`(TenantId, Status)`, `(TenantId, Priority)`, ...) and an HNSW vector index on article embeddings
+5. Seeds a demo tenant and admin user (PBKDF2 password hash)
 
 ### Modifying the Schema
 
@@ -99,32 +120,33 @@ The SQL script:
 
 ## API Endpoints
 
-### Public (Widget)
+### Public (Widget) - tenant-scoped
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/widget/chat` | RAG-powered chat |
-| POST | `/api/widget/ticket` | Create ticket from widget |
+| POST | `/api/v1/widget/rag-search` | RAG-powered chat (`{ message }`) |
+| POST | `/api/v1/widget/deflections` | Record a resolved question (`{ message }`) |
+| POST | `/api/v1/widget/tickets` | Create ticket from widget form |
 
-Widget authenticates via `X-Tenant-Id` header or `apikey` query parameter.
+Widget requests authenticate via the `X-Tenant-Id` header (or `apikey` query parameter).
 
 ### Protected (JWT Required)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/auth/login` | Login and get JWT |
-| POST | `/api/auth/register` | Register new user |
-| GET | `/api/tickets` | List tickets (tenant-scoped) |
-| GET | `/api/tickets/{id}` | Get ticket by ID |
-| POST | `/api/tickets` | Create ticket |
-| PUT | `/api/tickets/{id}/status` | Update ticket status |
-| POST | `/api/tickets/{id}/triage` | AI-powered ticket triage |
-| GET | `/api/knowledge` | List knowledge articles |
-| GET | `/api/knowledge/{id}` | Get article by ID |
-| POST | `/api/knowledge` | Create article |
-| PUT | `/api/knowledge/{id}` | Update article |
-| DELETE | `/api/knowledge/{id}` | Delete article |
-| POST | `/api/knowledge/search` | Vector similarity search |
+| POST | `/api/v1/auth/login` | Login and get JWT |
+| POST | `/api/v1/auth/register` | Register new user |
+| GET | `/api/v1/tickets` | List tickets, filter by `status` and `priority` |
+| GET | `/api/v1/tickets/{id}` | Get ticket by ID |
+| POST | `/api/v1/tickets` | Create ticket (auto-triage) |
+| PUT | `/api/v1/tickets/{id}/status` | Update ticket status |
+| POST | `/api/v1/tickets/{id}/triage` | AI-powered ticket triage |
+| GET | `/api/v1/kb-articles` | List knowledge articles |
+| GET | `/api/v1/kb-articles/{id}` | Get article by ID |
+| POST | `/api/v1/kb-articles` | Create article |
+| PUT | `/api/v1/kb-articles/{id}` | Update article |
+| DELETE | `/api/v1/kb-articles/{id}` | Delete article |
+| POST | `/api/v1/kb-articles/search` | Vector similarity search |
 
 ### SignalR
 
@@ -139,44 +161,53 @@ Embed the widget in any website with a single script tag:
 ```html
 <script
   src="http://localhost:5000/widget/pqrswidget.js"
-  data-tenant-id="YOUR_TENANT_ID"
+  data-tenant="YOUR_TENANT_ID"
   data-api-url="http://localhost:5000">
 </script>
 ```
 
+`data-tenant-id` is also accepted for compatibility.
+
 ### Widget Features
 
 - **Phase 1 (Chat)**: User asks questions, AI responds from knowledge base
-- **Phase 2 (Ticket)**: Automatic ticket creation for complaints/claims
+- **Feedback**: After an answer, the user selects **Yes** (records a deflection metric, no ticket) or **No** (opens the ticket form with name, email, subject and description)
+- **Ticket form**: Creates a ticket only when the assistant did not resolve the question
 - **Shadow DOM**: Complete style isolation from host page
-- **Responsive**: Works on desktop and mobile
-- **States**: Loading, success, error handling
+- **States**: Loading, sending, success, error and network failure handling
 
 ## Multi-Tenant Isolation
 
-Every database query is filtered by `TenantId`. The tenant is resolved from:
+Every database query (including vector searches) is filtered by `TenantId` at the data access layer. The tenant is resolved from:
 
 1. **Authenticated endpoints**: JWT `tenant_id` claim
 2. **Widget endpoints**: `X-Tenant-Id` header or `apikey` query parameter
 
-Global query filters in EF Core ensure tenant isolation at the database level.
+SignalR connections are automatically joined to their own tenant group based on the JWT claim.
+
+### Dynamic CORS
+
+CORS is evaluated per-request. When a request arrives with an `Origin` header, the origin's host is matched against the tenant's `AllowedDomains` (`TEXT[]`). Only matching origins receive CORS headers and credentials. `CORS_ORIGINS` acts as an additional allow-list for local development origins.
 
 ## AI / RAG Flow
 
 1. User sends message via widget
 2. Message is embedded using OpenAI embeddings API
-3. Knowledge base is searched using pgvector cosine similarity
-4. Relevant articles are used as context for OpenAI chat
-5. AI generates response grounded in tenant data
-6. If complaint/claim detected, ticket is auto-created
+3. Knowledge base is searched using pgvector cosine similarity (`1 - cosine_distance`), filtered by tenant
+4. Results above `RAG_SIMILARITY_THRESHOLD` are used as context for OpenAI chat
+5. The widget shows the answer and asks whether it was helpful
+6. **Yes** records a deflection metric (`TicketDeflections`) without creating a ticket
+7. **No** opens the ticket form to create a ticket
 
-### Ticket Triage
+### Automatic Triage
 
-The triage system classifies tickets into:
+Every created ticket is automatically triaged on persistence:
 - **Type**: Question, Complaint, Claim, Suggestion, Other
 - **Priority**: Low, Medium, High, Critical
 - **Sentiment**: Positive, Neutral, Negative
 - **Summary**: AI-generated summary
+
+If the AI service is unavailable, the ticket is still created with safe defaults (`Other` / `Medium` / `Neutral`). A manual `POST /api/v1/tickets/{id}/triage` endpoint re-runs triage at any time.
 
 ### RAG Prompt Design
 
@@ -199,6 +230,21 @@ The system prompt instructs the AI to:
 The `RAG_SIMILARITY_THRESHOLD` environment variable controls the minimum cosine similarity score (0.0-1.0) for knowledge base results to be included in the RAG context. Default is `0.7`. Results below this threshold are filtered out to ensure only relevant context is used.
 
 The HNSW vector index on the `KnowledgeArticles.Embedding` column enables efficient approximate nearest neighbor search with cosine distance, optimized for multi-tenant workloads.
+
+## Security
+
+- Passwords are hashed with **PBKDF2 (SHA-256)**, 100 000 iterations, per-user random salt ([`AuthService.cs`](src/PQRSPlatform.Application/Services/AuthService.cs))
+- JWT tokens are signed with the configured secret and validated against `Jwt:Issuer` / `Jwt:Audience`
+- The OpenAI API key is sent as a `Bearer` header only when configured, and never exposed in responses
+- Tenant isolation is enforced in repositories/services and in the SignalR hub (group joined from the JWT claim only)
+
+## Testing
+
+```bash
+dotnet test
+```
+
+Unit tests cover authentication and PBKDF2 hashing, JWT issuer/audience validation, RAG similarity threshold filtering, automatic triage (including provider-failure fallback), tenant isolation, ticket filters and deflection metrics. Manual fakes are used instead of mocking frameworks.
 
 ## License
 

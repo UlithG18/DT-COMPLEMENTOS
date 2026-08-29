@@ -117,20 +117,20 @@
       <h2>Integration</h2>
       <ol>
         <li>
-          Add the script tag to your page, configuring your tenant ID and API URL:
+          Add the script tag to your page, configuring your tenant identifier (and API URL if hosted elsewhere):
           <br />
-          <code>&lt;script src="pqrswidget.js" data-tenant-id="YOUR_TENANT_ID" data-api-url="https://api.example.com"&gt;&lt;/script&gt;</code>
+          <code>&lt;script src="pqrswidget.js" data-tenant="YOUR_TENANT_ID" data-api-url="https://api.example.com"&gt;&lt;/script&gt;</code>
         </li>
         <li>The widget renders as a floating chat button in the bottom-right corner</li>
-        <li>Users can chat to get answers or create support tickets</li>
+        <li>Users chat to get answers; a Yes/No prompt asks whether they were helped</li>
+        <li>Answered questions register a deflection metric; otherwise a ticket is created</li>
       </ol>
     </div>
   </div>
 
   <script
     src="pqrswidget.js"
-    data-tenant-id="00000000-0000-0000-0000-000000000001"
-    data-api-url="http://localhost:5000"
+    data-tenant="a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
   ></script>
 </body>
 </html>

@@ -2,8 +2,8 @@
   'use strict';
 
   const host = document.currentScript;
-  const TENANT_ID = host?.getAttribute('data-tenant-id') || '';
-  const API_URL = host?.getAttribute('data-api-url') || 'http://localhost:5000';
+  const TENANT_ID = host?.getAttribute('data-tenant') || host?.getAttribute('data-tenant-id') || '';
+  const API_URL = (host?.getAttribute('data-api-url') || window.location.origin).replace(/\/$/, '');
 
   const CSS = `
     :host {
@@ -96,7 +96,6 @@
       overflow: hidden;
     }
 
-    /* Chat Phase */
     .pqrs-messages {
       flex: 1;
       overflow-y: auto;
@@ -141,6 +140,32 @@
       border-radius: 8px;
     }
 
+    .pqrs-feedback {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin: 0 16px 12px;
+    }
+    .pqrs-feedback.show { display: flex; }
+    .pqrs-feedback p { font-size: 12px; color: #475569; font-weight: 600; }
+    .pqrs-feedback-btns { display: flex; gap: 8px; width: 100%; }
+    .pqrs-feedback-btns button {
+      flex: 1;
+      padding: 9px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      border: 1px solid #e2e8f0;
+      background: white;
+      color: #475569;
+    }
+    .pqrs-feedback-btns button.pqrs-yes:hover { background: #ecfdf5; border-color: #34d399; color: #065f46; }
+    .pqrs-feedback-btns button.pqrs-no:hover { background: #fef2f2; border-color: #f87171; color: #991b1b; }
+    .pqrs-feedback-btns button:disabled { opacity: 0.4; cursor: not-allowed; }
+
     .pqrs-input-area {
       padding: 12px 16px;
       border-top: 1px solid #e2e8f0;
@@ -176,13 +201,13 @@
     .pqrs-send svg { width: 18px; height: 18px; fill: white; }
     .pqrs-send:disabled { opacity: 0.4; cursor: not-allowed; }
 
-    /* Ticket Phase */
     .pqrs-ticket-form {
       display: none;
       flex-direction: column;
       padding: 20px;
       gap: 14px;
       flex: 1;
+      overflow-y: auto;
     }
     .pqrs-ticket-form.active { display: flex; }
 
@@ -207,7 +232,7 @@
     .pqrs-form-group textarea:focus {
       border-color: #8b5cf6;
     }
-    .pqrs-form-group textarea { min-height: 100px; }
+    .pqrs-form-group textarea { min-height: 90px; }
 
     .pqrs-btn-submit {
       padding: 12px;
@@ -255,7 +280,6 @@
     }
     .pqrs-create-ticket-btn.visible { display: block; }
 
-    /* Spinner */
     .pqrs-spinner {
       display: inline-block;
       width: 20px;
@@ -287,7 +311,7 @@
       this.attachShadow({ mode: 'open' });
       this._isOpen = false;
       this._phase = 'chat';
-      this._ticketCreated = false;
+      this._lastMessage = '';
     }
 
     connectedCallback() {
@@ -321,6 +345,13 @@
                 <p>How can we help you today?</p>
               </div>
             </div>
+            <div class="pqrs-feedback" id="feedback">
+              <p>Did this answer your question?</p>
+              <div class="pqrs-feedback-btns">
+                <button class="pqrs-yes" id="feedbackYes">Yes</button>
+                <button class="pqrs-no" id="feedbackNo">No</button>
+              </div>
+            </div>
             <button class="pqrs-create-ticket-btn" id="createTicketBtn">
               + Create a support ticket
             </button>
@@ -332,7 +363,15 @@
             </div>
             <div class="pqrs-ticket-form" id="ticketForm">
               <div class="pqrs-form-group">
-                <label>Title</label>
+                <label>Name</label>
+                <input type="text" id="customerName" placeholder="Your full name" />
+              </div>
+              <div class="pqrs-form-group">
+                <label>Email</label>
+                <input type="email" id="customerEmail" placeholder="you@example.com" />
+              </div>
+              <div class="pqrs-form-group">
+                <label>Subject</label>
                 <input type="text" id="ticketTitle" placeholder="Brief summary of your issue" />
               </div>
               <div class="pqrs-form-group">
@@ -355,6 +394,8 @@
       sr.querySelector('#msgInput').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') this.sendMessage();
       });
+      sr.querySelector('#feedbackYes').addEventListener('click', () => this.onFeedbackYes());
+      sr.querySelector('#feedbackNo').addEventListener('click', () => this.onFeedbackNo());
       sr.querySelector('#createTicketBtn').addEventListener('click', () => this.showTicketForm());
       sr.querySelector('#submitTicket').addEventListener('click', () => this.submitTicket());
       sr.querySelector('#backToChat').addEventListener('click', () => this.showChatPhase());
@@ -366,18 +407,32 @@
     }
 
     showChatPhase() {
+      this.hideFeedback();
       this._phase = 'chat';
       this.shadowRoot.querySelector('#chatInput').style.display = 'flex';
       this.shadowRoot.querySelector('#ticketForm').classList.remove('active');
       this.shadowRoot.querySelector('#msgInput').focus();
     }
 
-    showTicketForm(prefillTitle = '', prefillDesc = '') {
+    showTicketForm() {
       this._phase = 'ticket';
       this.shadowRoot.querySelector('#chatInput').style.display = 'none';
       this.shadowRoot.querySelector('#ticketForm').classList.add('active');
-      if (prefillTitle) this.shadowRoot.querySelector('#ticketTitle').value = prefillTitle;
-      if (prefillDesc) this.shadowRoot.querySelector('#ticketDesc').value = prefillDesc;
+      if (this._lastMessage && !this.shadowRoot.querySelector('#ticketTitle').value) {
+        this.shadowRoot.querySelector('#ticketTitle').value = this._lastMessage.slice(0, 120);
+      }
+    }
+
+    hideFeedback() {
+      this.shadowRoot.querySelector('#feedback').classList.remove('show');
+      this.disableFeedback(false);
+    }
+
+    disableFeedback(disabled) {
+      const yes = this.shadowRoot.querySelector('#feedbackYes');
+      const no = this.shadowRoot.querySelector('#feedbackNo');
+      yes.disabled = disabled;
+      no.disabled = disabled;
     }
 
     addMessage(text, type) {
@@ -407,6 +462,12 @@
       if (spinner) spinner.remove();
     }
 
+    requestHeaders() {
+      const headers = { 'Content-Type': 'application/json' };
+      if (TENANT_ID) headers['X-Tenant-Id'] = TENANT_ID;
+      return headers;
+    }
+
     async sendMessage() {
       const input = this.shadowRoot.querySelector('#msgInput');
       const text = input.value.trim();
@@ -414,18 +475,18 @@
 
       this.addMessage(text, 'user');
       input.value = '';
+      this._lastMessage = text;
+      this.hideFeedback();
+      this.shadowRoot.querySelector('#createTicketBtn').classList.remove('visible');
 
       const sendBtn = this.shadowRoot.querySelector('#sendBtn');
       sendBtn.disabled = true;
-      const spinner = this.addSpinner();
+      this.addSpinner();
 
       try {
-        const response = await fetch(`${API_URL}/api/widget/chat`, {
+        const response = await fetch(`${API_URL}/api/v1/widget/rag-search`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Tenant-Id': TENANT_ID
-          },
+          headers: this.requestHeaders(),
           body: JSON.stringify({ message: text })
         });
 
@@ -440,12 +501,10 @@
         const data = await response.json();
         this.addMessage(data.reply, 'bot');
 
-        if (data.ticketId) {
-          this.addMessage(`Ticket #${data.ticketId} created successfully.`, 'system');
-          this._ticketCreated = true;
+        if (data.hasContext) {
+          this.shadowRoot.querySelector('#feedback').classList.add('show');
         } else {
           this.shadowRoot.querySelector('#createTicketBtn').classList.add('visible');
-          this._ticketCreated = false;
         }
       } catch (err) {
         this.removeSpinner();
@@ -455,7 +514,46 @@
       }
     }
 
+    async onFeedbackYes() {
+      this.disableFeedback(true);
+      const sendBtn = this.shadowRoot.querySelector('#sendBtn');
+      sendBtn.disabled = true;
+      this.addSpinner();
+
+      try {
+        const response = await fetch(`${API_URL}/api/v1/widget/deflections`, {
+          method: 'POST',
+          headers: this.requestHeaders(),
+          body: JSON.stringify({ message: this._lastMessage })
+        });
+
+        this.removeSpinner();
+        sendBtn.disabled = false;
+
+        if (!response.ok) {
+          this.hideFeedback();
+          this.addMessage('Could not record your feedback. Please try again.', 'error');
+          return;
+        }
+
+        this.hideFeedback();
+        this.addMessage('Great! Your question was resolved.', 'system');
+      } catch (err) {
+        this.removeSpinner();
+        sendBtn.disabled = false;
+        this.hideFeedback();
+        this.addMessage('Network error. Please try again.', 'error');
+      }
+    }
+
+    onFeedbackNo() {
+      this.hideFeedback();
+      this.showTicketForm();
+    }
+
     async submitTicket() {
+      const name = this.shadowRoot.querySelector('#customerName').value.trim();
+      const email = this.shadowRoot.querySelector('#customerEmail').value.trim();
       const title = this.shadowRoot.querySelector('#ticketTitle').value.trim();
       const desc = this.shadowRoot.querySelector('#ticketDesc').value.trim();
       if (!title || !desc) return;
@@ -465,15 +563,14 @@
       submitBtn.textContent = 'Submitting...';
 
       try {
-        const response = await fetch(`${API_URL}/api/widget/ticket`, {
+        const response = await fetch(`${API_URL}/api/v1/widget/tickets`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Tenant-Id': TENANT_ID
-          },
+          headers: this.requestHeaders(),
           body: JSON.stringify({
             title,
             description: desc,
+            customerName: name,
+            customerEmail: email,
             submittedBy: 'widget-user'
           })
         });
@@ -486,8 +583,9 @@
 
         const data = await response.json();
         this.showChatPhase();
-        this.addMessage(`Ticket #${data.id} created successfully. Our team will get back to you soon.`, 'system');
-        this.shadowRoot.querySelector('#createTicketBtn').classList.remove('visible');
+        this.addMessage(`Ticket #${data.id.substring(0, 8)} created successfully. Our team will get back to you soon.`, 'system');
+        this.shadowRoot.querySelector('#customerName').value = '';
+        this.shadowRoot.querySelector('#customerEmail').value = '';
         this.shadowRoot.querySelector('#ticketTitle').value = '';
         this.shadowRoot.querySelector('#ticketDesc').value = '';
       } catch (err) {
